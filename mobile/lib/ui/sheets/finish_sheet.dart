@@ -88,12 +88,14 @@ class _FinishSheetState extends State<_FinishSheet> {
                   style: AppText.callout.copyWith(color: label2)),
             ),
           ]),
-          const SizedBox(height: AppSpace.s4),
-          PrimaryButton(
-            label: 'Отправить',
-            onPressed: _score == null ? null : () => Navigator.of(context).pop(_score),
-          ),
         ]),
+      ),
+      footer: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s5),
+        child: PrimaryButton(
+          label: 'Отправить',
+          onPressed: _score == null ? null : () => Navigator.of(context).pop(_score),
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:training_tracker/app/controller.dart';
 import 'package:training_tracker/ui/cardio_form.dart';
@@ -106,6 +107,22 @@ void main() {
       await tester.tap(find.textContaining('Зона 2'));
       await tester.pump();
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (w, scale) in [(375.0, 2.0), (375.0, 3.1), (393.0, 2.0), (393.0, 3.1)]) {
+    testWidgets('XL: kind «Ходьба с уклоном» is not truncated ($w pt, ×$scale)', (tester) async {
+      final r = await rig(server: _server(), prefs: _cardioPrefs);
+      await pumpHost(tester, _page(r.c), width: w, textScale: scale);
+      expect(tester.takeException(), isNull);
+      final text = tester.widget<Text>(find.text('Ходьба с уклоном'));
+      expect(text.overflow, isNot(TextOverflow.ellipsis));
+      final p = tester.renderObject<RenderParagraph>(find.text('Ходьба с уклоном'));
+      expect(p.didExceedMaxLines, isFalse);
+      // All glyphs laid out inside the paragraph box.
+      final end = p.getOffsetForCaret(const TextPosition(offset: 'Ходьба с уклоном'.length), Rect.zero);
+      expect(end.dy, lessThan(p.size.height));
+      expect(tester.getRect(find.text('Ходьба с уклоном')).right, lessThanOrEqualTo(w));
     });
   }
 }

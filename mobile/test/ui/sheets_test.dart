@@ -173,4 +173,39 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
   }
+
+  // XL Dynamic Type (app-vs-prototype.md): actions stay on screen and on one line.
+  for (final (w, scale) in [(375.0, 2.0), (375.0, 3.1), (393.0, 2.0), (393.0, 3.1)]) {
+    testWidgets('XL: finish actions visible without scrolling, settings buttons on one line ($w pt, ×$scale)',
+        (tester) async {
+      final r = await rig();
+      r.c.toggleDone(0, 1);
+      final screen = Offset.zero & Size(w, 812);
+      bool onScreen(String t) {
+        final rect = tester.getRect(find.text(t));
+        return screen.contains(rect.topLeft) && screen.contains(rect.bottomRight - const Offset(0.01, 0.01));
+      }
+
+      await pumpHost(tester, opener((ctx) => showFinishSheet(ctx, r.c)), width: w, textScale: scale);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(onScreen('Отмена'), isTrue);
+      expect(onScreen('Отправить'), isTrue);
+      await tester.tap(find.text('Отмена'));
+      await tester.pumpAndSettle();
+
+      await pumpHost(tester, opener((ctx) => showSettingsSheet(ctx, r.c)), width: w, textScale: scale);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final cancel = tester.getRect(find.text('Отмена')), save = tester.getRect(find.text('Сохранить'));
+      expect(onScreen('Отмена') && onScreen('Сохранить'), isTrue);
+      expect(cancel.center.dy, moreOrLessEquals(save.center.dy, epsilon: 1)); // one line
+      expect(cancel.right, lessThanOrEqualTo(save.left));
+      expect(save.right, greaterThan(w * 0.8)); // «Сохранить» at the trailing edge, not wrapped to the left
+      expect(tester.getRect(find.text('Настройки').last).top, greaterThanOrEqualTo(cancel.bottom)); // title below
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 }

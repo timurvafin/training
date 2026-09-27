@@ -74,7 +74,11 @@ class _SettingsSheetState extends State<_SettingsSheet> {
           // Large Dynamic Type: the title gets its own line under the buttons (prototype `.xl .sh-nav`).
           if (MediaQuery.textScalerOf(context).scale(17) > 17 * 1.3) {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Wrap(alignment: WrapAlignment.spaceBetween, children: [cancel, save]),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                // Never wrap: each button shrinks to fit its half if the two do not fit one line.
+                Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: cancel)),
+                Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: save)),
+              ]),
               Padding(padding: const EdgeInsets.only(bottom: AppSpace.s2), child: title),
             ]);
           }

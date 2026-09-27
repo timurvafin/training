@@ -300,9 +300,7 @@ class _PullDown extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                 Flexible(
                   child: Text(
-                    shown,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    shown, // wraps at large text sizes; the button grows in height
                     style: AppText.numeric(AppText.body).copyWith(
                       fontWeight: empty ? FontWeight.w400 : FontWeight.w600,
                       color: (empty ? AppColors.tertiaryLabel : AppColors.label).resolveFrom(context),

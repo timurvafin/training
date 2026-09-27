@@ -18,6 +18,7 @@ class SheetFrame extends StatefulWidget {
     super.key,
     required this.nav,
     required this.body,
+    this.footer,
     this.expandable = false,
     this.color = AppColors.surfaceElevated,
     this.label,
@@ -26,6 +27,9 @@ class SheetFrame extends StatefulWidget {
   /// Row under the grabber («Отмена» … «Сохранить»).
   final Widget nav;
   final Widget body;
+
+  /// Pinned under the scrolling body (primary action stays visible at any text size).
+  final Widget? footer;
 
   /// false: height fits the content (medium); true: 50% ↔ large by grabber tap or swipe up.
   final bool expandable;
@@ -113,10 +117,20 @@ class _SheetFrameState extends State<SheetFrame> {
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(0, 0, 0, mq.padding.bottom + AppSpace.s5),
+                  padding: EdgeInsets.fromLTRB(
+                    0,
+                    0,
+                    0,
+                    widget.footer == null ? mq.padding.bottom + AppSpace.s5 : AppSpace.s4,
+                  ),
                   child: widget.body,
                 ),
               ),
+              if (widget.footer != null)
+                Padding(
+                  padding: EdgeInsets.only(bottom: mq.padding.bottom + AppSpace.s5),
+                  child: widget.footer,
+                ),
             ],
           ),
         ),
@@ -133,19 +147,24 @@ class NavButton extends StatelessWidget {
   final bool bold;
 
   @override
-  Widget build(BuildContext context) => CupertinoButton(
-        onPressed: onPressed,
-        minimumSize: const Size(AppTouch.min, AppTouch.min),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s2),
-        pressedOpacity: 0.6,
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          style: AppText.body.copyWith(
-            color: AppColors.accent.resolveFrom(context).withValues(alpha: onPressed == null ? AppColors.disabledOpacity : 1),
-            fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-          ),
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 2, // iOS bar buttons stop growing at large Dynamic Type sizes
+    child: CupertinoButton(
+      onPressed: onPressed,
+      minimumSize: const Size(AppTouch.min, AppTouch.min),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s2),
+      pressedOpacity: 0.6,
+      child: Text(
+        label,
+        maxLines: 1,
+        softWrap: false,
+        style: AppText.body.copyWith(
+          color: AppColors.accent
+              .resolveFrom(context)
+              .withValues(alpha: onPressed == null ? AppColors.disabledOpacity : 1),
+          fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
         ),
-      );
+      ),
+    ),
+  );
 }
