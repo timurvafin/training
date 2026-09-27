@@ -1,5 +1,7 @@
 # Имплементационная спека: hifi-v2 → текущее Svelte 5 приложение трекера тренировок
 
+> **Исторический документ.** Актуальное поведение — [`../SPEC.md`](../SPEC.md) (ADR-0004); расхождения с кодом здесь не баги.
+
 Рабочий референс для переноса дизайн-прототипа `design_handoff_workout_tracker/hifi-v2/`
 (React + Babel inline) в существующее Svelte 5 + Vite приложение
 (`/Users/timurv/src/personal/projects/training/app/ui/src/`).
