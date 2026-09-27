@@ -172,6 +172,10 @@ class _SetRowState extends State<SetRow> {
   late final _weight = TextEditingController(text: widget.set.weight);
   final _repsFocus = FocusNode();
   final _weightFocus = FocusNode();
+  // A field's horizontal Scrollable would otherwise restore the feed's offset from PageStorage (same
+  // PageStorageKey path) and scroll its text out of view after the card is rebuilt.
+  final _repsScroll = ScrollController(keepScrollOffset: false);
+  final _weightScroll = ScrollController(keepScrollOffset: false);
 
   @override
   void didUpdateWidget(SetRow old) {
@@ -187,6 +191,8 @@ class _SetRowState extends State<SetRow> {
     _weight.dispose();
     _repsFocus.dispose();
     _weightFocus.dispose();
+    _repsScroll.dispose();
+    _weightScroll.dispose();
     super.dispose();
   }
 
@@ -229,13 +235,16 @@ class _SetRowState extends State<SetRow> {
             children: [
               Row(children: [Expanded(child: Align(alignment: Alignment.centerLeft, child: badge)), rpe, gap, check]),
               const SizedBox(height: AppSpace.s2),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(flex: 2, child: _labeled(context, 'Повт', reps)),
-                  gap,
-                  Expanded(flex: 5, child: _labeled(context, 'Вес', weight)),
-                ],
+              // Equal field heights: a text weight uses a smaller font than the reps (labels stay on one line).
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 2, child: _labeled(context, 'Повт', reps)),
+                    gap,
+                    Expanded(flex: 5, child: _labeled(context, 'Вес', weight)),
+                  ],
+                ),
               ),
             ],
           )
@@ -288,7 +297,7 @@ class _SetRowState extends State<SetRow> {
             child: Text(label, style: AppText.footnote.copyWith(color: col(context, AppColors.secondaryLabel))),
           ),
           const SizedBox(height: 2),
-          field,
+          Expanded(child: field),
         ],
       );
 
@@ -339,6 +348,7 @@ class _SetRowState extends State<SetRow> {
     BuildContext context, {
     required TextEditingController controller,
     required FocusNode focus,
+    required ScrollController scroll,
     required bool enabled,
     required String semantics,
     required String placeholder,
@@ -355,6 +365,7 @@ class _SetRowState extends State<SetRow> {
           child: CupertinoTextField(
             controller: controller,
             focusNode: focus,
+            scrollController: scroll,
             enabled: enabled,
             keyboardType: keyboard,
             inputFormatters: formatters,
@@ -383,6 +394,7 @@ class _SetRowState extends State<SetRow> {
       context,
       controller: _reps,
       focus: _repsFocus,
+      scroll: _repsScroll,
       enabled: editable,
       semantics: '$lbl: повторы, план ${s.planReps}',
       placeholder: s.planReps,
@@ -402,6 +414,7 @@ class _SetRowState extends State<SetRow> {
       context,
       controller: _weight,
       focus: _weightFocus,
+      scroll: _weightScroll,
       enabled: editable,
       semantics: '$lbl: вес${numeric ? ', кг' : ''}',
       placeholder: 'своё',

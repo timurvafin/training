@@ -19,6 +19,9 @@ class CardioForm extends StatefulWidget {
 class _CardioFormState extends State<CardioForm> {
   final _dur = TextEditingController();
   final _hr = TextEditingController();
+  // See SetRow: without it a field restores the feed's scroll offset from PageStorage.
+  final _durScroll = ScrollController(keepScrollOffset: false);
+  final _hrScroll = ScrollController(keepScrollOffset: false);
 
   AppController get c => widget.controller;
 
@@ -44,6 +47,8 @@ class _CardioFormState extends State<CardioForm> {
     c.removeListener(_sync);
     _dur.dispose();
     _hr.dispose();
+    _durScroll.dispose();
+    _hrScroll.dispose();
     super.dispose();
   }
 
@@ -99,6 +104,7 @@ class _CardioFormState extends State<CardioForm> {
               label: Text('Длительность, мин', style: label),
               control: _NumField(
                 controller: _dur,
+                scroll: _durScroll,
                 label: 'Длительность, минут',
                 placeholder: 'мин',
                 enabled: on,
@@ -113,6 +119,7 @@ class _CardioFormState extends State<CardioForm> {
               ])),
               control: _NumField(
                 controller: _hr,
+                scroll: _hrScroll,
                 label: 'Средний пульс, необязательно',
                 placeholder: '—',
                 enabled: on,
@@ -190,12 +197,14 @@ class _CRow extends StatelessWidget {
 class _NumField extends StatelessWidget {
   const _NumField({
     required this.controller,
+    required this.scroll,
     required this.label,
     required this.placeholder,
     required this.enabled,
     required this.onChanged,
   });
   final TextEditingController controller;
+  final ScrollController scroll;
   final String label, placeholder;
   final bool enabled;
   final ValueChanged<String> onChanged;
@@ -209,6 +218,7 @@ class _NumField extends StatelessWidget {
             opacity: enabled ? 1 : AppColors.disabledOpacity,
             child: CupertinoTextField(
               controller: controller,
+              scrollController: scroll,
               enabled: enabled,
               keyboardType: TextInputType.number, // Number pad (screens.md «HIG vs» item 9)
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],

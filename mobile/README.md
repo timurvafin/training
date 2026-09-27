@@ -32,3 +32,27 @@ flutter build ios --no-codesign --debug   # собирается и без на�
    ```
 
    URL scheme (`GOOGLE_REVERSED_CLIENT_ID`) через `--dart-define` не передать: iOS читает его из `Info.plist` при установке, поэтому он только в `Secrets.xcconfig`.
+
+## Демо-режим
+
+`--dart-define=DEMO=1` — вместо Apps Script и входа в Google in-memory бэкенд [`lib/data/demo_backend.dart`](lib/data/demo_backend.dart) (`http.MockClient` отвечает на doPost по DATA-CONTRACT) с планом прототипа: `fullbody` (недели 1–4, дни 1–3 + «Кардио 1», разминки, отдых, заметки) и `Восстановление`. Недели 1–2 выполнены, в «Неделе 3» (открывается на чистом устройстве) — «День 1». Отправки пишутся в память (повтор `session_id` → `duplicate`) и живут до перезапуска. `EXEC_URL` и `Secrets.xcconfig` не нужны.
+
+```sh
+flutter run -d <simulator id> --dart-define=DEMO=1
+```
+
+Integration-тест (демо-бэкенд через `buildApp(demo: true)`, без define):
+
+```sh
+xcrun simctl list devices available | grep iPhone    # id симулятора
+xcrun simctl boot <id> && open -a Simulator
+flutter test integration_test -d <id>
+```
+
+Скриншоты ключевых экранов (`docs/design/screenshots-app/`): `integration_test/screenshots.dart` проходит экраны и печатает `SHOT:<имя>`, хост на каждый маркер делает `xcrun simctl io <id> screenshot`. Тёмная тема и крупный шрифт — `xcrun simctl ui <id> appearance dark` / `content_size accessibility-extra-large` перед запуском, префикс имён — `--dart-define=SHOT_PREFIX=dark-`.
+
+```sh
+flutter test integration_test/screenshots.dart -d <id> 2>&1 | while IFS= read -r l; do
+  case "$l" in *SHOT:*) sleep 1; xcrun simctl io <id> screenshot "docs/design/screenshots-app/${l##*SHOT:}.png";; esac
+done
+```

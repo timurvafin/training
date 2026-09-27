@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app/controller.dart';
 import 'data/api.dart';
 import 'data/auth.dart';
+import 'data/demo_backend.dart';
 import 'data/local_store.dart';
 import 'platform/haptics.dart';
 import 'platform/rest_notifier.dart';
@@ -19,17 +20,25 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  runApp(await buildApp(demo: demoFromEnv));
+}
+
+/// [demo]: in-memory backend with the prototype plan instead of the Apps Script API and Google sign-in.
+/// [notifier]: tests on the simulator pass a silent one (the permission alert would cover the app).
+Future<Widget> buildApp({bool demo = false, RestNotifier? notifier}) async {
   final navigator = GlobalKey<NavigatorState>();
+  final store = await LocalStore.open();
+  if (demo && store.lastWeek == null) await store.setLastWeek(demoWeek);
   final controller = AppController(
-    api: ApiClient(execUrlFromEnv, GoogleTokenProvider()),
-    store: await LocalStore.open(),
+    api: demo ? demoApi() : ApiClient(execUrlFromEnv, GoogleTokenProvider()),
+    store: store,
     confirm: confirmer(navigator),
-    notifier: LocalRestNotifier(),
+    notifier: notifier ?? LocalRestNotifier(),
     haptics: const SystemHaptics(),
   );
   WidgetsBinding.instance.addObserver(controller);
-  runApp(App(controller: controller, navigatorKey: navigator));
   unawaited(controller.start());
+  return App(controller: controller, navigatorKey: navigator);
 }
 
 class App extends StatefulWidget {
