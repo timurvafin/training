@@ -52,9 +52,9 @@
 > Дать нативному приложению HTTP-доступ к таблице, сохранив контракт данных.
 
 - [ ] Спайк авторизации: вызвать `/exec` web app («Только я») из curl с OAuth Bearer-токеном Google-аккаунта. Записать рабочую схему (scopes, deployment) в `app/docs/adr/0006-native-api-auth.md`.
-- [ ] Добавить в `server.ts` `doPost`-роутер: `{action, args}` → `bootstrap`/`getPlan`/`getProgress`/`saveSession`/`saveCardio`/`getPrefs`/`setPrefs`, ответ JSON через `ContentService`.
-- [ ] Убрать `SHARED_SECRET` (ADR-0003): проверку, поле payload, отдачу в `getPrefs`, код `forbidden`.
-- [ ] Убрать `partial` из валидации (R-FIN-5).
+- [x] Добавить в `server.ts` `doPost`-роутер: `{action, args}` → `bootstrap`/`getPlan`/`getProgress`/`saveSession`/`saveCardio`/`getPrefs`/`setPrefs`, ответ JSON через `ContentService`.
+- [x] Убрать `SHARED_SECRET` (ADR-0003): проверку, поле payload, отдачу в `getPrefs`, код `forbidden`.
+- [x] Убрать `partial` из валидации (R-FIN-5).
 - [ ] Реализовать `exercise_id` (ADR-0002): колонка «ID» в парсере плана, колонка в «Сессии», сопоставление по id с fallback на имя.
 - [ ] Написать разовый backfill-скрипт `exercise_id` для старых строк «Сессий» и прогнать его на таблице.
 - [ ] Обновить `app/DATA-CONTRACT.md` и скилы `new-plan`/`plan-next-week` под колонку «ID».
@@ -68,8 +68,9 @@
 
 > Проект собирается и запускается на симуляторе, доменная логика перенесена и протестирована.
 
-- [ ] Установить Flutter SDK (`brew install --cask flutter`), прогнать `flutter doctor` до зелёного iOS.
-- [ ] Создать проект `mobile/` (`flutter create --platforms=ios`), bundle id и имя приложения.
+- [x] Установить Flutter SDK (`brew install --cask flutter`), прогнать `flutter doctor` до зелёного iOS.
+> Заметка 2026-09-27: Flutter 3.47.5. Старый `/usr/local/bin/pod` 1.10.1 (system ruby, root) перекрывает brew-овский CocoaPods 1.17 — сборки запускать с `PATH=/opt/homebrew/bin:$PATH`.
+- [x] Создать проект `mobile/` (`flutter create --platforms=ios`), bundle id и имя приложения.
 - [ ] Реализовать доменную логику в `mobile/lib/domain/` с нуля по `DATA-CONTRACT.md` и SPEC (парсинг ячеек, отдых, модель плана/сессии, что записывается по R-SET-11/12, валидация). Unit-тесты пишем из правил R-…, без `app/logic.ts` и его тестов.
 - [ ] Реализовать API-клиент (`mobile/lib/data/api.dart`): Google Sign-In, вызов `doPost`, таймаут 30 с, разбор `{ok, code}`.
 - [ ] Реализовать локальное хранилище prefs и черновика (`shared_preferences` или файл JSON). Записать ADR-0005.
