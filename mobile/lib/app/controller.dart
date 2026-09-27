@@ -199,6 +199,29 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// R-TMR-3/R-TMR-9: over-rest (counting up, only «Готово»).
   bool get overrest => _timer != null && !_timer!.paused && _timer!.left(now()) <= Duration.zero;
 
+  /// Dock «Дальше: …» (design review 2026-09-27): the first set without ✓ from the timer's exercise on,
+  /// then the following exercises, then from the top; null when all are done or there is no timer.
+  ({int ei, int si})? get nextSet {
+    final t = _timer;
+    final xs = _session.exercises;
+    if (t == null || xs.isEmpty) return null;
+    for (var k = 0; k < xs.length; k++) {
+      final ei = (t.exerciseIndex + k) % xs.length;
+      if (xs[ei].firstPending case final si?) return (ei: ei, si: si);
+    }
+    return null;
+  }
+
+  /// Design review 2026-09-27: the set's weight is still the planned one (shown as a plan value, not as entered).
+  /// A set added with «+» is compared with the plan's last working set (R-SET-9 copies it).
+  bool weightFromPlan(int ei, int si) {
+    if (ei >= _form.exercises.length || ei >= _session.exercises.length) return false;
+    final plan = _form.exercises[ei].sets;
+    if (plan.isEmpty) return false;
+    final p = si < plan.length ? plan[si] : plan.lastWhere((s) => !s.isWarmup, orElse: () => plan.last);
+    return _session.exercises[ei].sets[si].weight == p.weight;
+  }
+
   // ---- start (R-START-*) ----
 
   Future<void> start() async {

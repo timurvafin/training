@@ -3,6 +3,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../app/controller.dart';
+import '../../domain/format.dart';
 import '../../domain/rest.dart';
 import '../theme.dart';
 import 'set_row.dart';
@@ -13,6 +14,24 @@ String _mmss(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 String timerText(Duration left) => left > Duration.zero
     ? _mmss((left.inMilliseconds / 1000).ceil())
     : '+${_mmss((-left).inSeconds)}';
+
+/// «подход 2 · 8×80 кг» / «Румынская тяга · разминка · 10×40 кг» for [AppController.nextSet]
+/// (review 2026-09-27); the exercise name is left out when it is the timer's own exercise.
+String? nextLine(AppController c) {
+  final n = c.nextSet;
+  final t = c.timer;
+  if (n == null || t == null) return null;
+  final ex = c.session.exercises[n.ei];
+  final s = ex.sets[n.si];
+  final num = ex.numberOf(n.si);
+  final reps = s.reps.isNotEmpty ? s.reps : s.planReps;
+  final w = s.weight.isEmpty ? '' : (isNumericWeight(s.weight) ? '${s.weight} кг' : s.weight);
+  return [
+    if (n.ei != t.exerciseIndex) ex.name,
+    num == null ? 'разминка' : 'подход $num',
+    w.isEmpty ? '$reps повт' : '$reps×$w',
+  ].join(' · ');
+}
 
 class RestDock extends StatelessWidget {
   const RestDock({super.key, required this.controller});
@@ -25,7 +44,11 @@ class RestDock extends StatelessWidget {
     final mq = MediaQuery.of(context);
     return MediaQuery(
       data: mq.copyWith(textScaler: AppText.dockScaler(context)),
-      child: Builder(builder: (context) => _dock(context, t, mq.padding.bottom)),
+      // Top bar ≤ 45 % + dock ≤ 50 %: the feed never collapses on AX sizes.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: mq.size.height * 0.5),
+        child: Builder(builder: (context) => _dock(context, t, mq.padding.bottom)),
+      ),
     );
   }
 
@@ -125,6 +148,7 @@ class RestDock extends StatelessWidget {
         ),
       ),
     ]);
+    final next = nextLine(c);
     return Semantics(
       container: true,
       label: 'Таймер отдыха',
@@ -154,13 +178,34 @@ class RestDock extends StatelessWidget {
                 child: FractionallySizedBox(widthFactor: frac, heightFactor: 1, child: ColoredBox(color: barColor)),
               ),
             ),
-            if (large)
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: timeArea),
-                meta,
-              ])
-            else
-              Row(children: [timeArea, gap, Expanded(child: meta)]),
+            // On AX sizes the dock is capped (see build) and this part scrolls; the buttons stay visible.
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (large)
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: timeArea),
+                      meta,
+                    ])
+                  else
+                    Row(children: [timeArea, gap, Expanded(child: meta)]),
+                  if (next != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.s2),
+                      child: Text.rich(
+                        TextSpan(children: [
+                          const TextSpan(text: 'Дальше: '),
+                          TextSpan(
+                            text: next,
+                            style: TextStyle(fontWeight: FontWeight.w600, color: col(context, AppColors.label)),
+                          ),
+                        ]),
+                        style: AppText.numeric(AppText.subheadline).copyWith(color: secondary),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
             const SizedBox(height: AppSpace.s2),
             buttons,
           ],

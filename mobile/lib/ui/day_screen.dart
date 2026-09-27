@@ -91,11 +91,45 @@ class DayScreen extends StatelessWidget {
                 ]),
               ),
               DaySegments(controller: c),
+              _progress(context),
               SyncLineView(controller: c),
               DayBanner(controller: c),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Day progress under the segments (review 2026-09-27): working sets only, editable strength day only.
+  Widget _progress(BuildContext context) {
+    final c = controller;
+    if (c.readonly != null) return const SizedBox.shrink();
+    final working = c.session.exercises.expand((e) => e.sets).where((s) => !s.isWarmup);
+    final total = working.length;
+    if (total == 0) return const SizedBox.shrink();
+    final done = working.where((s) => s.done).length;
+    final text = 'Выполнено $done из $total рабочих подходов';
+    return Semantics(
+      label: text,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpace.s2),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(text, style: AppText.numeric(AppText.subheadline).copyWith(color: col(context, AppColors.secondaryLabel))),
+          const SizedBox(height: AppSpace.s1),
+          Container(
+            height: 4,
+            decoration: ShapeDecoration(color: col(context, AppColors.separator), shape: const StadiumBorder()),
+            clipBehavior: Clip.antiAlias,
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: done / total,
+              heightFactor: 1,
+              child: ColoredBox(color: col(context, AppColors.success)),
+            ),
+          ),
+        ]),
       ),
     );
   }

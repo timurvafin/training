@@ -28,6 +28,7 @@ class DaySegments extends StatelessWidget {
     final days = c.plan.days;
     final large = MediaQuery.textScalerOf(context).scale(17) / 17 > 1.35;
     final instant = MediaQuery.disableAnimationsOf(context);
+    final light = CupertinoTheme.brightnessOf(context) == Brightness.light;
     return LayoutBuilder(builder: (context, box) {
       final short = large || box.maxWidth < 350;
       final scroll = days.length > _maxFit;
@@ -35,14 +36,15 @@ class DaySegments extends StatelessWidget {
         final d = days[i];
         final selected = d.dayName == c.day;
         final done = c.isCompleted(d.dayName);
-        final fg = col(context, selected ? AppColors.onAccent : AppColors.label);
+        // Review 2026-09-27: native look — raised thumb + semibold; accent stays with the main action and timer.
+        final fg = col(context, AppColors.label);
         final label = Text.rich(
           TextSpan(children: [
             TextSpan(text: dayLabel(d.dayName, short: short)),
-            if (done)
-              TextSpan(text: ' ✓', style: TextStyle(color: selected ? fg : col(context, AppColors.success))),
+            // On the dark thumb success is 2.9:1, so the ✓ takes the label colour there.
+            if (done) TextSpan(text: ' ✓', style: TextStyle(color: selected ? fg : col(context, AppColors.success))),
           ]),
-          style: AppText.headline.copyWith(color: fg),
+          style: AppText.headline.copyWith(color: fg, fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
           maxLines: 1,
           softWrap: false,
         );
@@ -58,8 +60,11 @@ class DaySegments extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.s2),
             alignment: Alignment.center,
             decoration: ShapeDecoration(
-              color: selected ? col(context, AppColors.accent) : null,
-              shape: const StadiumBorder(),
+              color: selected ? col(context, AppColors.segmentThumb) : null,
+              shape: StadiumBorder(
+                side: selected && light ? const BorderSide(color: Color(0x0A000000), width: 0.5) : BorderSide.none,
+              ),
+              shadows: selected && light ? const [BoxShadow(color: Color(0x1F000000), offset: Offset(0, 3), blurRadius: 8)] : null,
             ),
             child: scroll ? label : FittedBox(fit: BoxFit.scaleDown, child: label),
           ),

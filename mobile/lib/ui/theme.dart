@@ -29,10 +29,14 @@ abstract final class AppColors {
   /// Text/icons on accent, success and danger fills.
   static const onAccent = _C.withBrightness(color: Color(0xFFFFFFFF), darkColor: Color(0xFF000000));
   static const success = _C.withBrightness(color: Color(0xFF1E7D34), darkColor: Color(0xFF34D05A));
+  /// Background of the «3 из 3 ✓» chip (rows are no longer tinted when done).
   static const doneBackground = _C.withBrightness(color: Color(0xFFEAF6EC), darkColor: Color(0xFF0F2A16));
 
   /// Next pending set: this tint plus a 4pt [accent] bar and a bold number (tint alone is ~1.1:1).
   static const focusNext = _C.withBrightness(color: Color(0xFFE8F0FC), darkColor: Color(0xFF10233F));
+
+  /// Selected day segment: a raised «thumb» on the [fill] track, as `UISegmentedControl` (review 2026-09-27).
+  static const segmentThumb = _C.withBrightness(color: Color(0xFFFFFFFF), darkColor: Color(0xFF636366));
 
   /// Over-rest text and warnings; [overrestBar] for the progress bar.
   static const warning = _C.withBrightness(color: Color(0xFF8A5A00), darkColor: Color(0xFFFFC53D));

@@ -52,19 +52,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(AppSpace.s4, AppSpace.s4, AppSpace.s4, AppSpace.s2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(ex.name, style: AppText.title3.copyWith(color: col(context, AppColors.label))),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.s2),
-                  Padding(padding: const EdgeInsets.only(top: 4), child: _counter(context)),
-                ],
-              ),
+              child: _header(context, ex.name),
             ),
             if (!ro && widget.note.isNotEmpty) _noteRow(context, secondary),
             if (!wrapped)
@@ -105,25 +93,55 @@ class _ExerciseCardState extends State<ExerciseCard> {
     );
   }
 
-  /// R-SET-2: done/total working sets; read-only — count of working sets.
-  Widget _counter(BuildContext context) {
-    final style = AppText.numeric(AppText.caption1);
-    final (:done, :total) = widget.exercise.workingCount;
-    if (widget.readonly) {
-      return Text('$total ${total == 1 ? 'рабочий' : 'рабочих'}',
-          style: style.copyWith(color: col(context, AppColors.secondaryLabel)));
-    }
-    final all = total > 0 && done == total;
-    final color = col(context, all ? AppColors.success : AppColors.secondaryLabel);
-    return Semantics(
-      label: 'Выполнено $done из $total рабочих',
-      excludeSemantics: true,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (all) Icon(CupertinoIcons.checkmark_circle_fill, size: 14, color: color),
-        if (all) const SizedBox(width: AppSpace.s1),
-        Text('$done/$total', style: style.copyWith(color: color, fontWeight: all ? FontWeight.w600 : null)),
-      ]),
+  /// Title with the progress chip on its baseline; on large Dynamic Type the chip goes under the title.
+  Widget _header(BuildContext context, String name) {
+    final title = Semantics(
+      header: true,
+      child: Text(name, style: AppText.title3.copyWith(color: col(context, AppColors.label))),
     );
+    if (MediaQuery.textScalerOf(context).scale(17) / 17 > 1.35) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        title,
+        const SizedBox(height: AppSpace.s1),
+        _counter(context),
+      ]);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [Expanded(child: title), const SizedBox(width: AppSpace.s2), _counter(context)],
+    );
+  }
+
+  /// R-SET-2 as a chip «0 из 3» (review 2026-09-27): all done — success on doneBackground with ✓;
+  /// read-only — a neutral chip with the count of working sets.
+  Widget _counter(BuildContext context) {
+    final (:done, :total) = widget.exercise.workingCount;
+    final ro = widget.readonly;
+    final all = !ro && total > 0 && done == total;
+    final color = col(context, all ? AppColors.success : AppColors.secondaryLabel);
+    final text = ro ? '$total ${total == 1 ? 'рабочий' : 'рабочих'}' : '$done из $total';
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s2, vertical: 2),
+      decoration: ShapeDecoration(
+        color: col(context, all ? AppColors.doneBackground : AppColors.fill),
+        shape: const StadiumBorder(),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          if (all) ...[
+            Icon(CupertinoIcons.checkmark_circle_fill, size: AppTouch.iconSm, color: color),
+            const SizedBox(width: AppSpace.s1),
+          ],
+          Text(text, maxLines: 1, style: AppText.numeric(AppText.subheadline).copyWith(color: color, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+    if (ro) return chip;
+    return Semantics(label: 'Выполнено $done из $total рабочих', excludeSemantics: true, child: chip);
   }
 
   /// Decision 14: one line, tap expands.

@@ -135,7 +135,7 @@ void main() {
     expect(find.text('Кардио 1', findRichText: true), findsOneWidget);
     expect(find.text('Рычажная тяга'), findsOneWidget);
     expect(find.text('Планка'), findsOneWidget);
-    expect(find.text('0/2'), findsOneWidget);
+    expect(find.text('0 из 2'), findsOneWidget);
     expect(find.text('RIR 2'), findsOneWidget); // coach note from the plan
 
     // R-SET-4 / decision 9: number pad for reps, numbers and punctuation for weight.
@@ -171,7 +171,7 @@ void main() {
     expect(find.text('Пропустить'), findsOneWidget);
     expect(find.text('2:00'), findsOneWidget); // rest 120 s
     expect(find.text('Рычажная тяга · подход 1'), findsOneWidget);
-    expect(find.text('1/2'), findsOneWidget);
+    expect(find.text('1 из 2'), findsOneWidget);
 
     await tester.tap(find.text('Пропустить'));
     await _settle(tester);
@@ -209,6 +209,7 @@ void main() {
     expect(c.session.exercises[0].sets, hasLength(4));
     expect(find.text('4'), findsOneWidget);
 
+    await _reveal(tester, find.bySemanticsLabel('Убрать подход').first);
     await tester.tap(find.bySemanticsLabel('Убрать подход').first);
     await _settle(tester);
     expect(c.session.exercises[0].sets, hasLength(3));
@@ -280,8 +281,94 @@ void main() {
     await _settle(tester);
   });
 
+  group('design review 2026-09-27', () {
+    TextStyle fieldStyle(WidgetTester tester, String text) => tester
+        .widget<CupertinoTextField>(find.ancestor(of: find.text(text), matching: find.byType(CupertinoTextField)).first)
+        .style!;
+    BoxDecoration rowDeco(WidgetTester tester, String label) => tester
+        .widget<AnimatedContainer>(
+            find.descendant(of: find.bySemanticsLabel(label), matching: find.byType(AnimatedContainer)).first)
+        .decoration! as BoxDecoration;
+
+    testWidgets('plan weight is regular/secondary, an edited one semibold/label', (tester) async {
+      final c = await _controller();
+      await _pump(tester, c);
+      final secondary = AppColors.secondaryLabel.color.toARGB32();
+      expect(c.weightFromPlan(0, 1), isTrue);
+      expect(fieldStyle(tester, '11').fontWeight, FontWeight.w400);
+      expect(fieldStyle(tester, '11').color!.toARGB32(), secondary);
+
+      c.editSet(0, 0, weight: '12.5');
+      await tester.pump();
+      expect(c.weightFromPlan(0, 0), isFalse);
+      expect(fieldStyle(tester, '12.5').fontWeight, FontWeight.w600);
+      expect(fieldStyle(tester, '12.5').color!.toARGB32(), AppColors.label.color.toARGB32());
+
+      // «+» copies the last working set: still the plan's weight.
+      c.addSet(0);
+      await tester.pump();
+      expect(c.weightFromPlan(0, 3), isTrue);
+      await _settle(tester);
+    });
+
+    testWidgets('done row has no tint, next row keeps the tint; chip, day progress and «Дальше»', (tester) async {
+      final c = await _controller();
+      await _pump(tester, c);
+      expect(find.text('Выполнено 0 из 3 рабочих подходов'), findsOneWidget);
+      expect(rowDeco(tester, 'Разминка, следующий').color!.toARGB32(), AppColors.focusNext.color.toARGB32());
+
+      await tester.tap(find.bySemanticsLabel('Подход 1 выполнен').first);
+      await _settle(tester);
+      expect(rowDeco(tester, 'Подход 1, выполнен').color, isNull);
+      expect(find.text('1 из 2'), findsOneWidget);
+      expect(find.text('Выполнено 1 из 3 рабочих подходов'), findsOneWidget);
+      // Next pending set: the warm-up of the same exercise, so no exercise name.
+      expect(find.text('Дальше: разминка · 10×11 кг', findRichText: true), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Подход 2 выполнен').first);
+      await _settle(tester);
+      expect(find.text('2 из 2'), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsWidgets);
+      expect(find.text('Дальше: разминка · 10×11 кг', findRichText: true), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Разминка выполнен').first);
+      await _settle(tester);
+      expect(find.text('Дальше: Планка · подход 1 · 30×тонк', findRichText: true), findsOneWidget);
+      c.timerDismiss();
+      await _settle(tester);
+    });
+
+    testWidgets('selected day segment is a thumb, not accent', (tester) async {
+      final c = await _controller();
+      await _pump(tester, c);
+      final seg = find.ancestor(of: find.text('1', findRichText: true), matching: find.byType(AnimatedContainer)).first;
+      final deco = tester.widget<AnimatedContainer>(seg).decoration! as ShapeDecoration;
+      expect(deco.color!.toARGB32(), 0xFFFFFFFF);
+      expect(deco.shadows, isNotEmpty);
+      await _settle(tester);
+    });
+
+    testWidgets('dark: thumb #636366 without shadow, ✓ chip on doneBackground', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final c = await _controller();
+      await _pump(tester, c);
+      final seg = find.ancestor(of: find.text('1', findRichText: true), matching: find.byType(AnimatedContainer)).first;
+      final deco = tester.widget<AnimatedContainer>(seg).decoration! as ShapeDecoration;
+      expect(deco.color!.toARGB32(), 0xFF636366);
+      expect(deco.shadows, isNull);
+
+      c.toggleDone(1, 0); // Планка: its only working set
+      c.timerDismiss();
+      await _settle(tester);
+      final chip = find.ancestor(of: find.text('1 из 1'), matching: find.byType(Container)).first;
+      final chipDeco = tester.widget<Container>(chip).decoration! as ShapeDecoration;
+      expect(chipDeco.color!.toARGB32(), 0xFF0F2A16);
+    });
+  });
+
   for (final width in [375.0, 393.0]) {
-    for (final scale in [1.0, 2.0]) {
+    for (final scale in [1.0, 2.0, 3.1]) {
       testWidgets('no overflow: long values, width $width, text ×$scale', (tester) async {
         final c = await _controller(plan: _longPlan());
         await _pump(tester, c, width: width, height: 812, scale: scale);

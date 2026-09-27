@@ -78,8 +78,16 @@ BoxDecoration fieldDecoration(BuildContext context) => BoxDecoration(
     );
 
 /// R-SET-7 / decision 10: pull-down «— / 6…10»; 9–10 also get a «!» (not colour only).
+/// No box (review 2026-09-27): the «RPE» column header names it; the hit area stays [minWidth] × 52.
 class RpeButton extends StatelessWidget {
-  const RpeButton({super.key, required this.value, required this.onPick, required this.label, this.minWidth = 48});
+  const RpeButton({
+    super.key,
+    required this.value,
+    required this.onPick,
+    required this.label,
+    this.minWidth = 48,
+    this.muted = false,
+  });
 
   final String value;
 
@@ -90,21 +98,23 @@ class RpeButton extends StatelessWidget {
   final String label;
   final double minWidth;
 
+  /// A done set: the value is shown in the secondary colour.
+  final bool muted;
+
   @override
   Widget build(BuildContext context) {
     final hi = value == '9' || value == '10';
     final box = Container(
       constraints: BoxConstraints(minWidth: minWidth, minHeight: AppTouch.primary),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s1),
-      decoration: fieldDecoration(context),
       alignment: Alignment.center,
       child: Text.rich(
         TextSpan(children: [
           TextSpan(
             text: value.isEmpty ? '—' : value,
-            style: AppText.numeric(AppText.body).copyWith(
+            style: AppText.setValue.copyWith(
               fontWeight: value.isEmpty ? FontWeight.w400 : FontWeight.w600,
-              color: col(context, value.isEmpty ? AppColors.tertiaryLabel : AppColors.label),
+              color: col(context, value.isEmpty || muted ? AppColors.secondaryLabel : AppColors.label),
             ),
           ),
           if (hi) TextSpan(text: '!', style: AppText.caption1.copyWith(color: col(context, AppColors.danger))),
@@ -205,14 +215,9 @@ class _SetRowState extends State<SetRow> {
     final ro = widget.readonly;
     final editable = !ro && c.editable;
     final wrapped = widget.wrapped;
-    final bg = ro
-        ? null
-        : s.done
-            ? AppColors.doneBackground
-            : widget.isNext
-                ? AppColors.focusNext
-                : null;
+    // Review 2026-09-27: only the next set is tinted; a done set is marked by its ✓ and muted values.
     final bar = !ro && !s.done && widget.isNext;
+    final bg = bar ? AppColors.focusNext : null;
     final instant = MediaQuery.disableAnimationsOf(context);
 
     final badge = _badge(context, lbl, editable, wrapped, ro);
@@ -224,6 +229,7 @@ class _SetRowState extends State<SetRow> {
             value: s.rpe,
             label: '$lbl: ',
             minWidth: wrapped ? 64 : 48,
+            muted: s.done,
             onPick: editable ? (v) => c.editSet(widget.ei, widget.si, rpe: v) : null,
           );
     final check = _check(context, lbl, editable, ro);
@@ -318,7 +324,7 @@ class _SetRowState extends State<SetRow> {
       maxLines: 1,
     );
     final body = wrapped
-        ? Row(mainAxisSize: MainAxisSize.min, children: [mark, const SizedBox(width: AppSpace.s2), rest])
+        ? Wrap(spacing: AppSpace.s2, crossAxisAlignment: WrapCrossAlignment.center, children: [mark, rest])
         : Column(mainAxisSize: MainAxisSize.min, children: [mark, rest]);
     if (ro) return ExcludeSemantics(child: Center(child: mark)); // the fact has no rest
     return Press(
@@ -356,6 +362,7 @@ class _SetRowState extends State<SetRow> {
     required List<TextInputFormatter> formatters,
     required TextStyle style,
     required ValueChanged<String> onChanged,
+    bool planned = false,
     Widget? suffix,
   }) =>
       Semantics(
@@ -373,9 +380,13 @@ class _SetRowState extends State<SetRow> {
             textAlignVertical: TextAlignVertical.center,
             autocorrect: false,
             enableSuggestions: false,
-            style: style.copyWith(color: col(context, AppColors.label)),
+            // Review 2026-09-27: plan value (untouched) — secondary/regular; entered — label/semibold; done — muted.
+            style: style.copyWith(
+              fontWeight: planned ? FontWeight.w400 : FontWeight.w600,
+              color: col(context, planned || widget.set.done ? AppColors.secondaryLabel : AppColors.label),
+            ),
             placeholder: placeholder,
-            placeholderStyle: style.copyWith(fontWeight: FontWeight.w400, color: col(context, AppColors.tertiaryLabel)),
+            placeholderStyle: style.copyWith(fontWeight: FontWeight.w400, color: col(context, AppColors.secondaryLabel)),
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.s1, vertical: AppSpace.s2),
             decoration: fieldDecoration(context),
             suffix: suffix,
@@ -420,7 +431,8 @@ class _SetRowState extends State<SetRow> {
       placeholder: 'своё',
       keyboard: const TextInputType.numberWithOptions(signed: true, decimal: true),
       formatters: [TextInputFormatter.withFunction((_, v) => v.copyWith(text: normalizeWeight(v.text)))],
-      style: s.weight.isEmpty || numeric ? AppText.setValue : AppText.subheadline.copyWith(fontWeight: FontWeight.w600),
+      style: s.weight.isEmpty || numeric ? AppText.setValue : AppText.subheadline,
+      planned: c.weightFromPlan(widget.ei, widget.si),
       onChanged: (v) => c.editSet(widget.ei, widget.si, weight: v),
       suffix: numeric
           ? ExcludeSemantics(
@@ -433,7 +445,7 @@ class _SetRowState extends State<SetRow> {
     );
   }
 
-  /// R-SET-8 / decision 11: toggle button, filled check + row tint (not colour only).
+  /// R-SET-8 / decision 11: toggle button, filled check + muted values (not colour only).
   Widget _check(BuildContext context, String lbl, bool editable, bool ro) {
     final done = ro || widget.set.done;
     final icon = Icon(
