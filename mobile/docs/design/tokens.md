@@ -55,6 +55,7 @@
 | `surface` | `#1C1C1E` | — | = `secondarySystemBackground` dark |
 | `surfaceElevated` | `#2C2C2E` | — | = `tertiarySystemBackground` dark: док, sheet'ы |
 | `fill` | `#2C2C2E` | — | Поля ввода на surface |
+| `dockButton` | `#3A3A3C` | — | Кнопки дока таймера (фон дока = `#2C2C2E`, кнопки иначе сливаются); в light = `fill` |
 | `label` | `#FFFFFF` | 21.0 / 17.0 / 13.9 | |
 | `secondaryLabel` | `#AEAEB2` | 9.5 / 7.7 / 6.3 | |
 | `tertiaryLabel` | `#98989F` | 7.3 / 5.9 / 4.9 | Placeholder (на `fill` 4.9) |
