@@ -5,7 +5,16 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../app/controller.dart';
 
-class LocalRestNotifier implements RestNotifier {
+/// R-TMR-7: ⚙ asks the notifier for this when it implements it (a capability, not part of [RestNotifier]).
+abstract interface class NotificationPermission {
+  /// True once permission was asked and is not granted.
+  Future<bool> denied();
+
+  /// Opens the app's notification settings in iOS Settings.
+  Future<void> openSettings();
+}
+
+class LocalRestNotifier implements RestNotifier, NotificationPermission {
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _init;
   bool _asked = false;
@@ -56,6 +65,20 @@ class LocalRestNotifier implements RestNotifier {
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       body: text,
     );
+  }
+
+  // ponytail: iOS reports notDetermined and denied alike here, so «denied» is known only after this run
+  // asked (first timer start); persist the asked flag if the row must show right after a relaunch.
+  @override
+  Future<bool> denied() async {
+    if (!_asked) return false;
+    final p = await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.checkPermissions();
+    return p != null && !p.isEnabled && !p.isProvisionalEnabled;
+  }
+
+  @override
+  Future<void> openSettings() async {
+    await _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.openAppNotificationSettings();
   }
 
   @override

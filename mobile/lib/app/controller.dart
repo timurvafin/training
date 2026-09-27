@@ -107,6 +107,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final Duration retryEvery;
 
   Phase _phase = Phase.loading;
+  int _loadStep = 0;
+  String _loadingPlan = '';
   String _startError = '';
   List<String> _plans = const [];
   Plan _plan = const Plan(name: '', weeks: [], days: []);
@@ -130,6 +132,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   // ---- read side ----
 
   Phase get phase => _phase;
+
+  /// S-LOADING: plan being loaded (start: from the draft/prefs, may be empty; switch: the target).
+  String get loadingPlan => _loadingPlan;
+
+  /// S-LOADING: current step. Start: 0 «Планы» (bootstrap), 1 «План», 2 «Факт недели»;
+  /// switch ([plan] is still the old one): 0 «План», 1 «Факт недели».
+  int get loadStep => _loadStep;
 
   /// S-ERROR reason (R-START-5).
   String get startError => _startError;
@@ -193,11 +202,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   // ---- start (R-START-*) ----
 
   Future<void> start() async {
-    _phase = Phase.loading;
-    _msg = null;
-    _notify();
     final draft = store.draft;
     final d = draft?.session;
+    _phase = Phase.loading;
+    _msg = null;
+    _loadStep = 0;
+    _loadingPlan = d?.plan ?? store.planName ?? '';
+    _notify();
     try {
       final b = await api.bootstrap(d?.plan ?? store.planName);
       if (b.plans.isEmpty) return _setPhase(Phase.noPlan);
@@ -205,9 +216,15 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       Map<String, Session>? progress = b.progress;
       if (!b.plans.contains(plan.name)) {
         // Requested plan is gone (R-START-2 → first tab).
+        _loadStep = 1;
+        _loadingPlan = b.plans.first;
+        _notify();
         plan = await api.getPlan(b.plans.first);
         progress = null;
       }
+      _loadingPlan = plan.name;
+      _loadStep = 2;
+      _notify();
       if (plan.isEmpty) return _setPhase(Phase.noPlan);
       final fits = d != null && d.plan == plan.name && plan.weeks.contains(d.week) && plan.day(d.day) != null;
       final lastWeek = store.lastWeek, lastDay = store.lastDay;
@@ -287,12 +304,16 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> selectPlan(String name) async {
     if (name == _plan.name || !await _guard()) return;
     _phase = Phase.loading;
+    _loadStep = 0;
+    _loadingPlan = name;
     _notify();
     try {
       final plan = await api.getPlan(name);
       if (plan.isEmpty) throw ApiRejected('no_weeks', 'в плане нет недель');
       final lastWeek = store.lastWeek, lastDay = store.lastDay;
       final week = plan.weeks.contains(lastWeek) ? lastWeek! : plan.weeks.last;
+      _loadStep = 1;
+      _notify();
       final progress = await api.getProgress(plan.name, week);
       _plan = plan;
       _week = week;
@@ -389,10 +410,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// R-FIN-2: score chosen in SH-FINISH, kept in the draft even if the sheet is dismissed.
   void setFeel(int feel) {
     if (!editable) return;
-    _session = _session.withFeel(feel);
+    _session = _touched().withFeel(feel);
     _scheduleSave();
     _notify();
   }
+
+  /// An untouched cardio form (duration from the plan) is sendable but has no session_id/date yet (R-DRAFT-5, R-FIN-6).
+  Session _touched() => _session.sessionId.isEmpty && _session.cardio != null ? _session.editCardio(now()) : _session;
 
   void _edit(Session next) {
     _act();
@@ -481,7 +505,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> finish(int feel) async {
     if (!canFinish) return;
     _act();
-    _session = _session.withFeel(feel);
+    _session = _touched().withFeel(feel);
     await _send();
   }
 
