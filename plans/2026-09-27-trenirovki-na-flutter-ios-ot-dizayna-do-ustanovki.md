@@ -30,7 +30,7 @@
 
 > Собрать правила HIG и дизайн-токены, по которым рисуем прототип.
 
-- [ ] Собрать выжимку Apple HIG для этого приложения в `mobile/docs/design/apple-hig.md` со ссылками на developer.apple.com. Разделы: layout/safe area, navigation (tab bar vs segmented), typography/Dynamic Type, color/dark mode, buttons/44pt, sheets, pickers/steppers, feedback/haptics, notifications, accessibility.
+- [x] Собрать выжимку Apple HIG для этого приложения в `mobile/docs/design/apple-hig.md` со ссылками на developer.apple.com. Разделы: layout/safe area, navigation (tab bar vs segmented), typography/Dynamic Type, color/dark mode, buttons/44pt, sheets, pickers/steppers, feedback/haptics, notifications, accessibility.
 - [ ] Прогнать `ui-ux-pro-max` со стеком `flutter` для продукта «фитнес-трекер в зале». Выбрать палитру, типографику, spacing и вписать в `mobile/docs/design/tokens.md` (light + dark).
 - [ ] Составить карту экранов и состояний из SPEC в `mobile/docs/design/screens.md`: старт/загрузка/ошибка, силовой день, строка подхода, таймер (идёт/пауза/переотдых), кардио, завершение, read-only, настройки, строка синхронизации (все статусы), guard-подтверждения, пустой день.
 - [ ] Записать UX-решения, где HIG расходится с текущим кодом (напр. выбор недели, место кнопки «Завершить», тап по #), в `screens.md` с отсылкой к ADR-0004.
