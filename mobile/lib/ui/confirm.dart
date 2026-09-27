@@ -38,7 +38,7 @@ Confirmer confirmer(GlobalKey<NavigatorState> navigator) => (kind) async {
               child: Text(verb),
             ),
           ],
-          cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(c, false), child: const Text('Отмена')),
+          cancelButton: CupertinoActionSheetAction(isDefaultAction: true, onPressed: () => Navigator.pop(c, false), child: const Text('Отмена')),
         ),
       );
       return ok ?? false;

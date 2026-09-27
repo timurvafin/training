@@ -190,7 +190,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   SyncLine get sync {
     if (_msg case final m?) return m;
     final c = _session.cardio;
-    if (editable && c != null && c.duration.isEmpty) return const SyncLine(SyncKind.hint, 'Укажи длительность');
+    if (editable && c != null && c.duration.isEmpty) return const SyncLine(SyncKind.hint, 'Укажи длительность, чтобы завершить');
     return SyncLine.hidden;
   }
 
@@ -544,7 +544,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       try {
         await (cardio ? api.saveCardio(payload) : api.saveSession(payload)); // duplicate = success (R-FIN-4)
       } on ApiOffline {
-        fail = const SyncLine(SyncKind.offline, 'Нет сети');
+        fail = const SyncLine(SyncKind.offline, 'Нет сети — не отправлено');
       } on ApiAuthRequired {
         fail = const SyncLine(SyncKind.auth, 'Отказ: нужен вход в Google');
       } catch (e) {
