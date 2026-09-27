@@ -116,8 +116,8 @@
 > Приложение стоит на телефоне, документация актуальна, старый UI выведен.
 
 - [ ] Настроить подпись в Xcode и установить на iPhone (или TestFlight при наличии Apple Developer).
-- [ ] Написать `mobile/README.md`: сборка, запуск, установка, настройка API.
-- [ ] Обновить `CLAUDE.md` проекта (архитектура: Flutter + Apps Script API) и `app/README.md`.
+- [x] Написать `mobile/README.md`: сборка, запуск, установка, настройка API.
+- [x] Обновить `CLAUDE.md` проекта (архитектура: Flutter + Apps Script API) и `app/README.md`.
 - [ ] После первой тренировки на Flutter-версии удалить Svelte UI (`app/ui/`), HTML-хостинг и серверные prefs из `server.ts`.
 
 ---

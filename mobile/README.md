@@ -1,4 +1,4 @@
-# training_tracker
+# Тренировки — iOS-приложение
 
 iOS-клиент трекера тренировок (Flutter). Поведение — [`app/SPEC.md`](../app/SPEC.md), API — [`app/DATA-CONTRACT.md`](../app/DATA-CONTRACT.md) («HTTP JSON-API (doPost)»).
 
@@ -6,6 +6,19 @@ iOS-клиент трекера тренировок (Flutter). Поведени
 flutter test && flutter analyze
 flutter build ios --no-codesign --debug   # собирается и без настройки API
 ```
+
+> CocoaPods: на этом Mac старый `/usr/local/bin/pod` 1.10 перекрывает brew-овский — запускать сборки с `PATH=/opt/homebrew/bin:$PATH`.
+
+## Установка на iPhone
+
+1. iPhone: Настройки → Конфиденциальность и безопасность → **Режим разработчика** → вкл (перезагрузка), подключить кабелем, «Доверять этому компьютеру».
+2. `open ios/Runner.xcworkspace` → Runner → Signing & Capabilities → Team: свой Apple ID (Personal Team подходит; с ней подпись живёт 7 дней — потом переустановить).
+3. Сборка и установка релизной версии:
+   ```sh
+   flutter run --release -d <iphone id> --dart-define=EXEC_URL=… --dart-define=GIT_SHA=$(git rev-parse --short HEAD)
+   ```
+   `flutter devices` — id телефона. Первый запуск: на iPhone Настройки → Основные → VPN и управление устройством → доверять разработчику.
+4. Уведомления: разрешить при первом таймере. Time Sensitive требует платного Apple Developer (capability в Xcode), без неё уведомление приходит как обычное.
 
 ## Настройка API
 
