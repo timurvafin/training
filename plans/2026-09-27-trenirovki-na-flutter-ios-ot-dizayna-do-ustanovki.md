@@ -22,7 +22,7 @@
 - **Состояние во Flutter** — `ChangeNotifier` + `ListenableBuilder` из SDK, без Riverpod/BLoC, пока хватает.
 - **Чистая реализация** — Flutter пишем только по `SPEC.md`, `DATA-CONTRACT.md`, ADR и прототипу; в код `app/ui/` и `app/logic.ts` не подглядываем, чтобы не перенести его ошибки. Если спеки не хватает — дописываем спеку, а не читаем JS.
 - **План тренировок ведёт Claude-сессия, как раньше** — скилы `setup` (инициализация таблицы и листов), `new-plan`, `plan-next-week` пишут в Google-таблицу через google-sheets MCP; приложение только читает план и пишет факт. Любое изменение формата листов (напр. колонка «ID») сразу отражается в скилах, `setup` создаёт таблицу в актуальном формате.
-- **Код** — в `mobile/` рядом с `app/`. Svelte-приложение живёт до паритета.
+- **Код** — в `mobile/` рядом с `app/`. Svelte-приложение не поддерживаем (решение user 2026-09-27): не правим, удаляем, когда Flutter-версия отработает первую тренировку.
 
 ---
 
@@ -33,7 +33,7 @@
 - [x] Собрать выжимку Apple HIG для этого приложения в `mobile/docs/design/apple-hig.md` со ссылками на developer.apple.com. Разделы: layout/safe area, navigation (tab bar vs segmented), typography/Dynamic Type, color/dark mode, buttons/44pt, sheets, pickers/steppers, feedback/haptics, notifications, accessibility.
 - [x] Прогнать `ui-ux-pro-max` со стеком `flutter` для продукта «фитнес-трекер в зале». Выбрать палитру, типографику, spacing и вписать в `mobile/docs/design/tokens.md` (light + dark).
 - [x] Составить карту экранов и состояний из SPEC в `mobile/docs/design/screens.md`: старт/загрузка/ошибка, силовой день, строка подхода, таймер (идёт/пауза/переотдых), кардио, завершение, read-only, настройки, строка синхронизации (все статусы), guard-подтверждения, пустой день.
-- [ ] Записать UX-решения, где HIG расходится с текущим кодом (напр. выбор недели, место кнопки «Завершить», тап по #), в `screens.md` с отсылкой к ADR-0004.
+- [x] Записать UX-решения, где HIG расходится с текущим кодом (напр. выбор недели, место кнопки «Завершить», тап по #), в `screens.md` с отсылкой к ADR-0004.
 
 **Ресурсы:** `app/SPEC.md`, `app/design/hifi-v2-spec.md` (исторический), скил `ui-ux-pro-max`, https://developer.apple.com/design/human-interface-guidelines
 
@@ -52,15 +52,18 @@
 > Дать нативному приложению HTTP-доступ к таблице, сохранив контракт данных.
 
 - [ ] Спайк авторизации: вызвать `/exec` web app («Только я») из curl с OAuth Bearer-токеном Google-аккаунта. Записать рабочую схему (scopes, deployment) в `app/docs/adr/0006-native-api-auth.md`.
+> Заметка 2026-09-27: без токена → 401; токен clasp → HTML «нужна авторизация» (не хватает scopes). Нужен вход пользователя со scopes `spreadsheets`+`drive` — черновик ADR-0006. Блокер на пользователе, работа идёт дальше.
+> Заметка 2026-09-27: backfill-функция `backfillExerciseIds()` готова; прогон — после того как скилы проставят колонку «ID» в планах.
+> Заметка 2026-09-27: деплой @42 выполнен; в «Сессии» P1=`exercise_id`, в «Кардио» L1=«Самочувствие»; `doPost` дополнительно проверяет владельца таблицы (`forbidden`).
 - [x] Добавить в `server.ts` `doPost`-роутер: `{action, args}` → `bootstrap`/`getPlan`/`getProgress`/`saveSession`/`saveCardio`/`getPrefs`/`setPrefs`, ответ JSON через `ContentService`.
 - [x] Убрать `SHARED_SECRET` (ADR-0003): проверку, поле payload, отдачу в `getPrefs`, код `forbidden`.
 - [x] Убрать `partial` из валидации (R-FIN-5).
-- [ ] Реализовать `exercise_id` (ADR-0002): колонка «ID» в парсере плана, колонка в «Сессии», сопоставление по id с fallback на имя.
+- [x] Реализовать `exercise_id` (ADR-0002): колонка «ID» в парсере плана, колонка в «Сессии», сопоставление по id с fallback на имя.
 - [ ] Написать разовый backfill-скрипт `exercise_id` для старых строк «Сессий» и прогнать его на таблице.
-- [ ] Обновить `app/DATA-CONTRACT.md` и скилы `new-plan`/`plan-next-week` под колонку «ID».
-- [ ] Обновить скил `setup`: инициализация таблицы создаёт «Сессии»/«Кардио»/«План: …» в актуальном формате (вкл. `exercise_id`/«ID»).
+- [x] Обновить `app/DATA-CONTRACT.md` и скилы `new-plan`/`plan-next-week` под колонку «ID».
+- [x] Обновить скил `setup`: инициализация таблицы создаёт «Сессии»/«Кардио»/«План: …» в актуальном формате (вкл. `exercise_id`/«ID»).
 - [ ] Прогнать цепочку Claude-сессии на копии таблицы: `setup` → `new-plan` → `plan-next-week` — приложение читает результат без ошибок.
-- [ ] Покрыть роутер и изменения тестами (`npm test`, vitest), задеплоить через `deploy.sh`.
+- [x] Покрыть роутер и изменения тестами (`npm test`, vitest), задеплоить через `deploy.sh`.
 
 **Ресурсы:** `app/server.ts`, `app/logic.ts`, `app/tests/`, `app/deploy.sh`
 
@@ -71,10 +74,11 @@
 - [x] Установить Flutter SDK (`brew install --cask flutter`), прогнать `flutter doctor` до зелёного iOS.
 > Заметка 2026-09-27: Flutter 3.47.5. Старый `/usr/local/bin/pod` 1.10.1 (system ruby, root) перекрывает brew-овский CocoaPods 1.17 — сборки запускать с `PATH=/opt/homebrew/bin:$PATH`.
 - [x] Создать проект `mobile/` (`flutter create --platforms=ios`), bundle id и имя приложения.
-- [ ] Реализовать доменную логику в `mobile/lib/domain/` с нуля по `DATA-CONTRACT.md` и SPEC (парсинг ячеек, отдых, модель плана/сессии, что записывается по R-SET-11/12, валидация). Unit-тесты пишем из правил R-…, без `app/logic.ts` и его тестов.
-- [ ] Реализовать API-клиент (`mobile/lib/data/api.dart`): Google Sign-In, вызов `doPost`, таймаут 30 с, разбор `{ok, code}`.
-- [ ] Реализовать локальное хранилище prefs и черновика (`shared_preferences` или файл JSON). Записать ADR-0005.
-- [ ] Реализовать тему из `tokens.md`: light/dark, Dynamic Type.
+- [x] Реализовать доменную логику в `mobile/lib/domain/` с нуля по `DATA-CONTRACT.md` и SPEC (парсинг ячеек, отдых, модель плана/сессии, что записывается по R-SET-11/12, валидация). Unit-тесты пишем из правил R-…, без `app/logic.ts` и его тестов.
+- [x] Реализовать API-клиент (`mobile/lib/data/api.dart`): Google Sign-In, вызов `doPost`, таймаут 30 с, разбор `{ok, code}`.
+> Заметка 2026-09-27: код готов (google_sign_in 7.x, http); для живого входа нужен OAuth-клиент iOS в GCP и `ios/Flutter/Secrets.xcconfig` — действие пользователя, см. `mobile/README.md`.
+- [x] Реализовать локальное хранилище prefs и черновика (`shared_preferences` или файл JSON). Записать ADR-0005.
+- [x] Реализовать тему из `tokens.md`: light/dark, Dynamic Type.
 
 ## Фаза 5: Экраны
 
@@ -113,7 +117,7 @@
 - [ ] Настроить подпись в Xcode и установить на iPhone (или TestFlight при наличии Apple Developer).
 - [ ] Написать `mobile/README.md`: сборка, запуск, установка, настройка API.
 - [ ] Обновить `CLAUDE.md` проекта (архитектура: Flutter + Apps Script API) и `app/README.md`.
-- [ ] После двух недель на Flutter-версии удалить Svelte UI (`app/ui/`) и HTML-хостинг из `server.ts`.
+- [ ] После первой тренировки на Flutter-версии удалить Svelte UI (`app/ui/`), HTML-хостинг и серверные prefs из `server.ts`.
 
 ---
 
@@ -122,7 +126,7 @@
 - Android, iPad-раскладку, Apple Watch.
 - Multi-user и собственный бэкенд вместо Apps Script.
 - Публикацию в App Store.
-- Правки Svelte-версии, кроме нужных для бэкенда.
+- Поддержку Svelte-версии.
 
 ## Критерии успеха
 
