@@ -1,1 +1,3 @@
 #include "Generated.xcconfig"
+// Google OAuth client IDs, not in git (see README «Настройка API»).
+#include? "Secrets.xcconfig"
