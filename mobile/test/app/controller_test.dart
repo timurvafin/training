@@ -110,7 +110,8 @@ class FakeHaptics implements Haptics {
 var clock = DateTime(2026, 9, 27, 10);
 
 class Rig {
-  Rig(this.api, this.store);
+  Rig(this.api, this.store, {this.retryEvery = const Duration(seconds: 30)});
+  final Duration retryEvery;
   final FakeApi api;
   final LocalStore store;
   final notifier = FakeNotifier();
@@ -124,6 +125,7 @@ class Rig {
     notifier: notifier,
     haptics: haptics,
     now: () => clock,
+    retryEvery: retryEvery,
     confirm: (k) async {
       asked.add(k);
       return answer;
@@ -131,9 +133,10 @@ class Rig {
   );
 }
 
-Future<Rig> rig({FakeApi? api, Map<String, Object> prefs = const {}}) async {
+Future<Rig> rig({FakeApi? api, Map<String, Object> prefs = const {}, Duration? retryEvery}) async {
   SharedPreferences.setMockInitialValues(prefs);
-  final r = Rig(api ?? FakeApi(), await LocalStore.open());
+  final store = await LocalStore.open();
+  final r = Rig(api ?? FakeApi(), store, retryEvery: retryEvery ?? const Duration(seconds: 30));
   await r.c.start();
   return r;
 }
@@ -276,6 +279,39 @@ void main() {
     await pumpEventQueue();
     expect(api.saved, hasLength(1));
     expect(r.c.sync.kind, SyncKind.sent);
+  });
+
+  test('R-FIN-8: while offline and on screen, the send is retried every period; not in background', () async {
+    const period = Duration(milliseconds: 20);
+    final api = FakeApi()..failSave = ApiOffline('x');
+    final r = await rig(api: api, prefs: {'last_week': 'Неделя 1'}, retryEvery: period);
+    r.c.toggleDone(0, 1);
+    await r.c.finish(5);
+    expect(api.saved, isEmpty);
+    await Future<void>.delayed(period * 3);
+    expect(r.c.sync.kind, SyncKind.offline); // still failing, still retrying
+    r.c.didChangeAppLifecycleState(AppLifecycleState.paused);
+    api.failSave = null;
+    await Future<void>.delayed(period * 3);
+    expect(api.saved, isEmpty); // no retries in background
+    r.c.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    api.failSave = ApiOffline('x');
+    await pumpEventQueue();
+    api.failSave = null;
+    await Future<void>.delayed(period * 3);
+    expect(api.saved, hasLength(1));
+    expect(r.c.sync.kind, SyncKind.sent);
+  });
+
+  test('R-FIN-8: server reject is not auto-retried by the period', () async {
+    const period = Duration(milliseconds: 20);
+    final api = FakeApi()..failSave = ApiRejected('busy', 'lock');
+    final r = await rig(api: api, prefs: {'last_week': 'Неделя 1'}, retryEvery: period);
+    r.c.toggleDone(0, 1);
+    await r.c.finish(7);
+    api.failSave = null;
+    await Future<void>.delayed(period * 3);
+    expect(api.saved, isEmpty);
   });
 
   test('R-FIN-8, R-DRAFT-1: draft left "sending" after a kill is retried on start', () async {

@@ -90,6 +90,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     required this.haptics,
     DateTime Function()? now,
     this.saveDelay = const Duration(milliseconds: 300),
+    this.retryEvery = const Duration(seconds: 30),
   }) : now = now ?? DateTime.now;
 
   final ApiClient api;
@@ -101,6 +102,9 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// R-DRAFT-2: debounce of the draft write (≤ 1 s).
   final Duration saveDelay;
+
+  /// R-FIN-8: auto retry period after a network failure while the app is on screen.
+  final Duration retryEvery;
 
   Phase _phase = Phase.loading;
   String _startError = '';
@@ -120,6 +124,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   bool _signaled = false;
   bool _foreground = true;
   Timer? _saveTimer;
+  Timer? _retryTimer;
   bool _disposed = false;
 
   // ---- read side ----
@@ -528,6 +533,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _session = _session.withSending(false);
       _msg = fail;
       _pendingRetry = fail.kind == SyncKind.offline; // R-FIN-8: validation/server rejects do not heal by retry
+      _armRetry();
       await flushDraft();
       return _notify();
     }
@@ -573,6 +579,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (_foreground) {
       if (_pendingRetry) unawaited(_send()); // R-FIN-8 auto retry on return to the app
     } else {
+      _retryTimer?.cancel();
       unawaited(flushDraft());
     }
   }
@@ -591,10 +598,21 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _disposed = true;
     _saveTimer?.cancel();
+    _retryTimer?.cancel();
     super.dispose();
   }
 
   // ---- helpers ----
+
+  /// R-FIN-8: no connectivity package — while offline and on screen, retry every [retryEvery];
+  /// a failed retry re-arms it. Any user action that clears [_pendingRetry] makes it a no-op.
+  void _armRetry() {
+    _retryTimer?.cancel();
+    if (!_pendingRetry || !_foreground) return;
+    _retryTimer = Timer(retryEvery, () {
+      if (_pendingRetry && _foreground && !_disposed) unawaited(_send());
+    });
+  }
 
   void _scheduleSave() {
     _saveTimer?.cancel();
