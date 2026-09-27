@@ -246,7 +246,7 @@ export function validatePayload(p: SessionPayload | null | undefined): Validatio
   if (p.day != null && String(p.day).length > 100) return { ok: false, code: 'too_long', error: 'day слишком длинный' }
   if (!Array.isArray(p.sets) || p.sets.length === 0) return { ok: false, code: 'no_sets', error: 'Нет подходов' }
   if (p.sets.length > 200) return { ok: false, code: 'too_big', error: 'Слишком много подходов' }
-  if (p.status != null && p.status !== '' && p.status !== 'completed' && p.status !== 'partial') {
+  if (p.status != null && p.status !== '' && p.status !== 'completed') {
     return { ok: false, code: 'bad_status', error: 'Недопустимый статус' }
   }
   if (p.feel !== '' && p.feel != null) {

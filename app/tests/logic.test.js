@@ -179,6 +179,7 @@ test('validatePayload: коды ошибок', () => {
   assert.equal(L.validatePayload({ session_id: 's', sets: [{}] }).code, 'bad_set');
   assert.equal(L.validatePayload({ session_id: 's', sets: [{ exercise_id: 'e', rpe: '11' }] }).code, 'bad_rpe');
   assert.equal(L.validatePayload({ session_id: 's', status: 'xxx', sets: [{ exercise_id: 'e' }] }).code, 'bad_status');
+  assert.equal(L.validatePayload({ session_id: 's', status: 'partial', sets: [{ exercise_id: 'e' }] }).code, 'bad_status');
   assert.equal(L.validatePayload({ session_id: 's', sets: [{ exercise_id: 'e', reps: 'x'.repeat(50) }] }).code, 'bad_reps');
   const big = Array.from({ length: 201 }, () => ({ exercise_id: 'e' }));
   assert.equal(L.validatePayload({ session_id: 's', sets: big }).code, 'too_big');
