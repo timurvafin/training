@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { saveSession, saveCardio, getPrefs, setPrefs } from '../../server.ts'
+import { saveSession, saveCardio, getPrefs, setPrefs, doPost } from '../../server.ts'
 import { parseSessionProgress } from '../../logic.ts'
 import type { SessionPayload, CardioPayload } from '../../logic.ts'
 
@@ -49,6 +49,7 @@ afterEach(() => {
   delete g.PropertiesService
   delete g.LockService
   delete g.SpreadsheetApp
+  delete g.ContentService
 })
 
 describe('saveRowsIdempotent (через saveSession)', () => {
@@ -173,5 +174,53 @@ describe('parseSessionProgress (read-only факт)', () => {
     ]
     const m = parseSessionProgress(values, 'fullbody', 'Неделя 1')
     expect(Object.keys(m)).toEqual(['День 1'])
+  })
+})
+
+// doPost: JSON-роутер для нативного клиента. ContentService замокан — возвращаем распарсенный JSON и MIME.
+describe('doPost (JSON-API)', () => {
+  function call(body: unknown) {
+    const g = globalThis as Record<string, unknown>
+    let mime = ''
+    g.ContentService = {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (text: string) => {
+        const o = { text, setMimeType: (m: string) => { mime = m; return o } }
+        return o
+      },
+    }
+    const contents = typeof body === 'string' ? body : JSON.stringify(body)
+    const res = doPost({ postData: { contents } } as unknown as GoogleAppsScript.Events.DoPost) as unknown as { text: string }
+    return { json: JSON.parse(res.text), mime }
+  }
+
+  it('listPlans → ok:true, result, MIME JSON', () => {
+    const g = globalThis as Record<string, unknown>
+    g.SpreadsheetApp = { getActive: () => ({ getSheets: () => [{ getName: () => 'План: fullbody' }, { getName: () => 'Сессии' }] }) }
+    const { json, mime } = call({ action: 'listPlans' })
+    expect(json).toEqual({ ok: true, result: ['fullbody'] })
+    expect(mime).toBe('application/json')
+  })
+
+  it('args передаются позиционно (saveSession), ошибка валидации — внутри result', () => {
+    mockGas()
+    expect(call({ action: 'saveSession', args: [validPayload()] }).json).toEqual({ ok: true, result: { ok: true, written: 1 } })
+    expect(call({ action: 'saveSession', args: [validPayload({ sets: [] })] }).json.result).toMatchObject({ ok: false, code: 'no_sets' })
+  })
+
+  it('неизвестный action (в т.ч. из прототипа) → bad_action', () => {
+    expect(call({ action: 'doGet' }).json).toMatchObject({ ok: false, code: 'bad_action' })
+    expect(call({ action: 'toString' }).json).toMatchObject({ ok: false, code: 'bad_action' })
+  })
+
+  it('битый JSON / args не массив → bad_request', () => {
+    expect(call('{nope').json).toMatchObject({ ok: false, code: 'bad_request' })
+    expect(call({ action: 'getPlan', args: 'x' }).json).toMatchObject({ ok: false, code: 'bad_request' })
+  })
+
+  it('исключение в функции → exception', () => {
+    const g = globalThis as Record<string, unknown>
+    g.SpreadsheetApp = { getActive: () => ({ getSheets: () => [] }) }
+    expect(call({ action: 'getPlan', args: [] }).json).toMatchObject({ ok: false, code: 'exception' })
   })
 })

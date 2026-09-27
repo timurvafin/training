@@ -28,6 +28,30 @@ function doGet(_e: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.HtmlOut
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
 }
 
+/**
+ * JSON-API для нативного клиента: POST, тело `{ action, args }` (args — позиционные аргументы функции).
+ * Ответ — `{ ok: true, result }` либо `{ ok: false, code: 'bad_request'|'bad_action'|'exception', error }`.
+ * Ошибки save* (валидация/busy/…) приходят внутри result, как и в google.script.run. Контракт — DATA-CONTRACT.md.
+ */
+export function doPost(e: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Content.TextOutput {
+  const API: Record<string, (...args: any[]) => unknown> = {
+    bootstrap, getPlan, listPlans, getProgress, saveSession, saveCardio, getPrefs, setPrefs,
+  }
+  let out: unknown
+  let body: { action?: unknown; args?: unknown } | null = null
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || '') } catch (err) { body = null }
+  const action = body && typeof body === 'object' ? String(body.action ?? '') : ''
+  const args = body && body.args != null ? body.args : []
+  if (!body || typeof body !== 'object' || !Array.isArray(args)) {
+    out = { ok: false, code: 'bad_request', error: 'Ожидается JSON { action, args: [] }' }
+  } else if (!Object.prototype.hasOwnProperty.call(API, action)) {
+    out = { ok: false, code: 'bad_action', error: 'Неизвестный action: ' + action }
+  } else {
+    try { out = { ok: true, result: API[action](...args) } } catch (err) { out = { ok: false, code: 'exception', error: String(err) } }
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON)
+}
+
 /** Список доступных планов = вкладки «План: <name>» → массив имён (без префикса). */
 function listPlans(): string[] {
   return SpreadsheetApp.getActive().getSheets()

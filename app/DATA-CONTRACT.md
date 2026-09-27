@@ -135,6 +135,20 @@ Append-only. Одна строка = один подход (включая ра�
 ```
 Ответ — как у `saveSession`. Коды: `bad_payload`, `no_session_id`, `no_duration`, `bad_duration`, `bad_hr`, `bad_rpe`, `busy`, `no_sheet`, `exception`. Идемпотентность — по `session_id` в колонке A «Кардио».
 
+## HTTP JSON-API (doPost)
+
+Для нативного клиента (веб-UI ходит через `google.script.run`). `POST <URL веб-приложения>`, тело — JSON:
+
+```json
+{ "action": "getProgress", "args": ["fullbody", "Неделя 1"] }
+```
+
+- `action` ∈ `bootstrap`, `getPlan`, `listPlans`, `getProgress`, `saveSession`, `saveCardio`, `getPrefs`, `setPrefs` — те же функции, что выше.
+- `args` — позиционные аргументы (массив, можно опустить = `[]`). Напр. `saveSession` → `"args": [payload]`.
+- Ответ (`application/json`): успех `{ "ok": true, "result": … }` — `result` = возврат функции как есть (у `saveSession`/`saveCardio` отказ валидации/`busy` — внутри `result`: `{ "ok": true, "result": { "ok": false, "code": "no_sets", … } }`).
+- Отказ роутера: `{ "ok": false, "code": "bad_request" | "bad_action" | "exception", "error": "…" }` — `bad_request`: тело не JSON или `args` не массив; `bad_action`: неизвестный action; `exception`: функция бросила (напр. нет вкладок «План: …»).
+- Доступ — как у веб-UI (деплой «Только я»): запрос с Google OAuth-токеном владельца (`Authorization: Bearer …`). Apps Script отвечает редиректом 302 на `script.googleusercontent.com` — клиент должен пройти его GET-запросом.
+
 ## Поведение приложения
 
 - **Шапка:** слева — крупный **селект НЕДЕЛИ** (`week-select`, на месте бывшего заголовка-программы; недели реактивно из текущего плана `app.plan.weeks`), справа — кнопки финиша (флаг) и настроек **⚙**. Отдельного заголовка-программы в шапке нет. Какой день открыт — определяет **активная вкладка**. Шапка **липкая** (селект недели + вкладки + статус-строка зафиксированы; скроллится только лента контента).
