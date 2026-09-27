@@ -14,6 +14,9 @@ abstract final class AppColors {
   static const bar = _C.withBrightness(color: Color(0xD9FFFFFF), darkColor: Color(0xD92C2C2E));
   static const fill = _C.withBrightness(color: Color(0xFFF2F2F7), darkColor: Color(0xFF2C2C2E));
 
+  /// Timer dock buttons: on the dark dock (`#2C2C2E`) [fill] would merge with it; light = [fill].
+  static const dockButton = _C.withBrightness(color: Color(0xFFF2F2F7), darkColor: Color(0xFF3A3A3C));
+
   static const label = _C.withBrightness(color: Color(0xFF000000), darkColor: Color(0xFFFFFFFF));
   // Opaque on purpose: the system translucent labels fall below 4.5:1.
   static const secondaryLabel = _C.withBrightness(color: Color(0xFF55555A), darkColor: Color(0xFFAEAEB2));

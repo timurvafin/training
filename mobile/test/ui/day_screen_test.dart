@@ -1,0 +1,319 @@
+import 'dart:convert';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:training_tracker/app/controller.dart';
+import 'package:training_tracker/data/api.dart';
+import 'package:training_tracker/data/auth.dart';
+import 'package:training_tracker/data/local_store.dart';
+import 'package:training_tracker/ui/day_screen.dart';
+import 'package:training_tracker/ui/theme.dart';
+import 'package:training_tracker/ui/widgets/set_row.dart';
+
+import '../domain/fixtures.dart';
+
+class _Tokens implements TokenProvider {
+  @override
+  Future<String> token({bool interactive = false}) async => 'tok';
+}
+
+class _Notifier implements RestNotifier {
+  @override
+  Future<void> schedule(DateTime at, String text) async {}
+  @override
+  Future<void> cancel() async {}
+}
+
+class _Haptics implements Haptics {
+  @override
+  void tap() {}
+  @override
+  void selection() {}
+  @override
+  void restEnd() {}
+  @override
+  void success() {}
+}
+
+/// Real ApiClient over MockClient + LocalStore over mock prefs; opens «Неделя 1 · День 1».
+Future<AppController> _controller({Map<String, dynamic>? plan, Map<String, dynamic> progress = const {}}) async {
+  SharedPreferences.setMockInitialValues({'last_week': 'Неделя 1', 'last_day': 'День 1'});
+  final p = {...(plan ?? planJson), 'plan': 'fullbody'};
+  final client = MockClient((req) async {
+    final action = (jsonDecode(req.body) as Map)['action'];
+    final Object result = switch (action) {
+      'bootstrap' => {'plans': ['fullbody'], 'plan': p, 'prefs': {}, 'progress': progress},
+      'getPlan' => p,
+      'getProgress' => progress,
+      _ => {'ok': true, 'written': 1},
+    };
+    return http.Response(jsonEncode({'ok': true, 'result': result}), 200,
+        headers: {'content-type': 'application/json; charset=utf-8'});
+  });
+  final c = AppController(
+    api: ApiClient('https://x/exec', _Tokens(), client: client),
+    store: await LocalStore.open(),
+    confirm: (_) async => true,
+    notifier: _Notifier(),
+    haptics: _Haptics(),
+    saveDelay: const Duration(milliseconds: 10),
+  );
+  await c.start();
+  expect(c.phase, Phase.ready);
+  return c;
+}
+
+Future<void> _pump(WidgetTester tester, AppController c, {double width = 393, double height = 852, double scale = 1}) async {
+  tester.view.devicePixelRatio = 3;
+  tester.view.physicalSize = Size(width * 3, height * 3);
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await tester.pumpWidget(CupertinoApp(theme: appTheme, home: DayScreen(c)));
+  await tester.pump();
+}
+
+/// Lets the draft debounce and animations finish so no timer is left pending.
+Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+/// Scrolls the feed until [f] is built and on screen (the list is lazy).
+Future<void> _reveal(WidgetTester tester, Finder f) async {
+  await tester.dragUntilVisible(f, find.byType(ListView), const Offset(0, -200));
+  await tester.pump();
+}
+
+final _finish = find.text('Завершить тренировку');
+const _hint = 'Отметь ✓ или введи повторы хотя бы в одном подходе';
+
+Press _pressOf(WidgetTester tester, Finder f) =>
+    tester.widget<Press>(find.ancestor(of: f, matching: find.byType(Press)).first);
+
+/// Long values: ~40-char names, `12×90lbs`, a text weight, long week label, cardio day.
+Map<String, dynamic> _longPlan() {
+  Map<String, dynamic> set(bool warm, String reps, String weight) => {
+        'is_warmup': warm,
+        'rest': 180,
+        'byWeek': {'Неделя 1': {'reps': reps, 'weight': weight}},
+      };
+  return {
+    'weeks': ['Неделя 1', 'Неделя 16 (разгрузка)'],
+    'days': [
+      {
+        'day_id': '1',
+        'day_name': 'День 1',
+        'exercises': [
+          {
+            'exercise_id': 'split',
+            'name': 'Болгарские сплит-приседания с гантелями',
+            'note': 'Длинная заметка тренера: отдых 2–3 минуты, RIR 2, заднюю ногу ставь на скамью, корпус чуть вперёд.',
+            'sets': [set(true, '10', '12×90lbs'), set(false, '8–12', '12×90lbs'), set(false, '8–12', '12×90lbs')],
+          },
+          {
+            'exercise_id': 'lat',
+            'name': 'Тяга верхнего блока узким нейтральным хватом',
+            'sets': [set(false, '10–12', 'тонкая резинка'), set(false, '10–12', '142.5')],
+          },
+        ],
+      },
+      {'day_id': '2', 'day_name': 'День 2', 'exercises': []},
+      {'day_id': 'Кардио 1', 'day_name': 'Кардио 1', 'exercises': []},
+    ],
+  };
+}
+
+void main() {
+  testWidgets('renders the day: header, segments, cards, keyboards, disabled finish', (tester) async {
+    final c = await _controller();
+    await _pump(tester, c);
+
+    expect(find.text('fullbody'), findsOneWidget);
+    expect(find.textContaining('Неделя 1', findRichText: true), findsOneWidget);
+    expect(find.text('1', findRichText: true), findsWidgets);
+    expect(find.text('Кардио 1', findRichText: true), findsOneWidget);
+    expect(find.text('Рычажная тяга'), findsOneWidget);
+    expect(find.text('Планка'), findsOneWidget);
+    expect(find.text('0/2'), findsOneWidget);
+    expect(find.text('RIR 2'), findsOneWidget); // coach note from the plan
+
+    // R-SET-4 / decision 9: number pad for reps, numbers and punctuation for weight.
+    final fields = tester.widgetList<CupertinoTextField>(find.byType(CupertinoTextField)).toList();
+    final reps = fields.where((f) => f.placeholder == '8–12').first;
+    final weight = fields.where((f) => f.placeholder == 'своё').first;
+    expect(reps.keyboardType, TextInputType.number);
+    expect(weight.keyboardType, const TextInputType.numberWithOptions(signed: true, decimal: true));
+
+    // R-FIN-1: nothing recorded → disabled, with the hint.
+    await _reveal(tester, _finish);
+    expect(_pressOf(tester, _finish).onTap, isNull);
+    expect(find.text(_hint), findsOneWidget);
+    await _settle(tester);
+  });
+
+  testWidgets('«кг» only next to a numeric weight', (tester) async {
+    final c = await _controller();
+    await _pump(tester, c);
+    // Рычажная тяга: 11, 30, 30 → three «кг»; Планка «тонк» → none.
+    expect(find.text('кг'), findsNWidgets(3));
+    expect(find.text('тонк'), findsOneWidget);
+    await _settle(tester);
+  });
+
+  testWidgets('✓ shows the rest dock and enables finish; «Пропустить» hides it', (tester) async {
+    final c = await _controller();
+    await _pump(tester, c);
+
+    await tester.tap(find.bySemanticsLabel('Подход 1 выполнен').first);
+    await _settle(tester);
+    expect(c.timer, isNotNull);
+    expect(find.text('Пропустить'), findsOneWidget);
+    expect(find.text('2:00'), findsOneWidget); // rest 120 s
+    expect(find.text('Рычажная тяга · подход 1'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
+
+    await tester.tap(find.text('Пропустить'));
+    await _settle(tester);
+    expect(c.timer, isNull);
+    expect(find.text('Пропустить'), findsNothing);
+
+    await _reveal(tester, _finish);
+    expect(_pressOf(tester, _finish).onTap, isNotNull);
+    expect(find.text(_hint), findsNothing);
+  });
+
+  testWidgets('tap on # turns the set into a warm-up and back', (tester) async {
+    final c = await _controller();
+    await _pump(tester, c);
+    expect(find.byIcon(CupertinoIcons.flame_fill), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^Подход 1, отдых 120 с')));
+    await _settle(tester);
+    expect(c.session.exercises[0].sets[1].isWarmup, isTrue);
+    expect(find.byIcon(CupertinoIcons.flame_fill), findsNWidgets(2));
+    expect(c.timer, isNull); // R-SET-3: no timer
+
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^Разминка, отдых 120 с')));
+    await _settle(tester);
+    expect(find.byIcon(CupertinoIcons.flame_fill), findsOneWidget);
+  });
+
+  testWidgets('stepper adds and removes a set; «−» is disabled with one set', (tester) async {
+    final c = await _controller();
+    await _pump(tester, c);
+    expect(find.text('3'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Добавить подход').first);
+    await _settle(tester);
+    expect(c.session.exercises[0].sets, hasLength(4));
+    expect(find.text('4'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Убрать подход').first);
+    await _settle(tester);
+    expect(c.session.exercises[0].sets, hasLength(3));
+
+    // Планка has a single set.
+    final minus = tester.widgetList<Press>(find.byType(Press)).where((p) => p.label == 'Убрать подход').toList();
+    expect(minus.last.onTap, isNull);
+  });
+
+  testWidgets('typing reps and a comma weight updates the session', (tester) async {
+    final c = await _controller();
+    await _pump(tester, c);
+    final fields = find.byType(CupertinoTextField);
+    await tester.enterText(fields.at(2), '1a0'); // reps of «Подход 1»
+    await tester.enterText(fields.at(3), '32,5');
+    await _settle(tester);
+    expect(c.session.exercises[0].sets[1].reps, '10');
+    expect(c.session.exercises[0].sets[1].weight, '32.5');
+    await _reveal(tester, _finish);
+    expect(_pressOf(tester, _finish).onTap, isNotNull);
+  });
+
+  testWidgets('read-only day: banner with «Начать заново», ✓ on the segment, no fields', (tester) async {
+    final c = await _controller(progress: {
+      'День 1': {
+        'session_id': 's1',
+        'date': '2026-09-26',
+        'feel': 7,
+        'sets': [
+          {'exercise': 'Рычажная тяга', 'exercise_id': 'lever-row', 'set_index': 1, 'is_warmup': false, 'reps': '10', 'weight': '30', 'rpe': '8'},
+        ],
+      },
+    });
+    await _pump(tester, c);
+    expect(c.readonly, isNotNull);
+    expect(find.text('Завершена 26.09 · самочувствие 7'), findsOneWidget);
+    expect(find.text('Начать заново'), findsOneWidget);
+    expect(find.text('1 ✓', findRichText: true), findsOneWidget);
+    expect(find.byType(CupertinoTextField), findsNothing);
+    expect(find.text('1 рабочий'), findsOneWidget);
+    expect(_finish, findsNothing);
+
+    await tester.tap(find.text('Начать заново'));
+    await _settle(tester);
+    expect(c.readonly, isNull);
+    expect(find.byType(CupertinoTextField), findsWidgets);
+  });
+
+  testWidgets('empty day shows «Подходов нет» with a disabled finish', (tester) async {
+    final c = await _controller(plan: _longPlan());
+    await _pump(tester, c);
+    await tester.tap(find.bySemanticsLabel('День 2'));
+    await _settle(tester);
+    expect(find.text('Подходов нет'), findsOneWidget);
+    expect(_pressOf(tester, _finish).onTap, isNull);
+  });
+
+  testWidgets('dark mode resolves dock and row tokens', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final c = await _controller();
+    await _pump(tester, c);
+    await tester.tap(find.bySemanticsLabel('Подход 1 выполнен').first);
+    await _settle(tester);
+    final skip = find.ancestor(of: find.text('Пропустить'), matching: find.byType(Container)).first;
+    final deco = tester.widget<Container>(skip).decoration! as ShapeDecoration;
+    expect(deco.color!.toARGB32(), 0xFF3A3A3C);
+    c.timerDismiss();
+    await _settle(tester);
+  });
+
+  for (final width in [375.0, 393.0]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('no overflow: long values, width $width, text ×$scale', (tester) async {
+        final c = await _controller(plan: _longPlan());
+        await _pump(tester, c, width: width, height: 812, scale: scale);
+        expect(tester.takeException(), isNull);
+
+        // Dock on top of long rows.
+        final check = find.bySemanticsLabel('Подход 1 выполнен').first;
+        await _reveal(tester, check);
+        await tester.tap(check);
+        await _settle(tester);
+        expect(c.timer, isNotNull);
+        expect(tester.takeException(), isNull);
+
+        // Walk the whole feed so every card is laid out.
+        for (var i = 0; i < 12; i++) {
+          await tester.drag(find.byType(ListView), const Offset(0, -300));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+        }
+
+        // Paused and over-rest dock variants.
+        c.timerTogglePause();
+        await tester.pump();
+        expect(find.text('Пауза — нажми на время'), findsOneWidget);
+        c.timerTogglePause();
+        c.timerAdjust(-600);
+        await tester.pump();
+        expect(find.text('Готово'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _settle(tester);
+      });
+    }
+  }
+}
+
