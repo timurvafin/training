@@ -1,0 +1,200 @@
+{
+ "plain": {
+  "weeks": [
+   "Неделя 1",
+   "Неделя 2"
+  ],
+  "days": [
+   {
+    "day_id": "День 1",
+    "day_name": "День 1",
+    "exercises": [
+     {
+      "exercise_id": "Жим ногами платформы",
+      "name": "Жим ногами платформы",
+      "note": "",
+      "sets": [
+       {
+        "is_warmup": true,
+        "byWeek": {
+         "Неделя 1": {
+          "reps": "10",
+          "weight": "70"
+         },
+         "Неделя 2": {
+          "reps": "10",
+          "weight": "80"
+         }
+        }
+       },
+       {
+        "is_warmup": false,
+        "byWeek": {
+         "Неделя 1": {
+          "reps": "12",
+          "weight": "110"
+         },
+         "Неделя 2": {
+          "reps": "10",
+          "weight": "140"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "day_id": "Кардио 1",
+    "day_name": "Кардио 1",
+    "exercises": [
+     {
+      "exercise_id": "Кардио зона-2 (ходьба с уклоном / эллипс / вело)",
+      "name": "Кардио зона-2 (ходьба с уклоном / эллипс / вело)",
+      "note": "",
+      "sets": [
+       {
+        "is_warmup": false,
+        "byWeek": {
+         "Неделя 1": {
+          "reps": "30 мин",
+          "weight": ""
+         },
+         "Неделя 2": {
+          "reps": "35 мин",
+          "weight": ""
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "day_id": "День 2",
+    "day_name": "День 2",
+    "exercises": [
+     {
+      "exercise_id": "Отведение руки в кроссовере",
+      "name": "Отведение руки в кроссовере",
+      "note": "",
+      "sets": [
+       {
+        "is_warmup": false,
+        "byWeek": {
+         "Неделя 1": {
+          "reps": "15",
+          "weight": "5lbs"
+         },
+         "Неделя 2": {
+          "reps": "18",
+          "weight": "9"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "withId": {
+  "weeks": [
+   "Неделя 1",
+   "Неделя 2"
+  ],
+  "days": [
+   {
+    "day_id": "День 1",
+    "day_name": "День 1",
+    "exercises": [
+     {
+      "exercise_id": "leg-press",
+      "name": "Жим ногами платформы",
+      "note": "",
+      "sets": [
+       {
+        "is_warmup": true,
+        "byWeek": {
+         "Неделя 1": {
+          "reps": "10",
+          "weight": "70"
+         },
+         "Неделя 2": {
+          "reps": "10",
+          "weight": "80"
+         }
+        }
+       },
+       {
+        "is_warmup": false,
+        "byWeek": {
+         "Неделя 1": {
+          "reps": "12",
+          "weight": "110"
+         },
+         "Неделя 2": {
+          "reps": "10",
+          "weight": "140"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "day_id": "Кардио 1",
+    "day_name": "Кардио 1",
+    "exercises": [
+     {
+      "exercise_id": "cardio-z2",
+      "name": "Кардио зона-2 (ходьба с уклоном / эллипс / вело)",
+      "note": "",
+      "sets": [
+       {
+        "is_warmup": false,
+        "byWeek": {
+         "Неделя 1": {
+          "reps": "30 мин",
+          "weight": ""
+         },
+         "Неделя 2": {
+          "reps": "35 мин",
+          "weight": ""
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "day_id": "День 2",
+    "day_name": "День 2",
+    "exercises": [
+     {
+      "exercise_id": "cable-abduction",
+      "name": "Отведение руки в кроссовере",
+      "note": "",
+      "sets": [
+       {
+        "is_warmup": false,
+        "byWeek": {
+         "Неделя 1": {
+          "reps": "15",
+          "weight": "5lbs"
+         },
+         "Неделя 2": {
+          "reps": "18",
+          "weight": "9"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
