@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { saveSession, saveCardio, getPrefs, setPrefs, doPost } from '../../server.ts'
+import { saveSession, saveCardio, getPrefs, setPrefs, doPost, backfillExerciseIds } from '../../server.ts'
 import { parseSessionProgress } from '../../logic.ts'
 import type { SessionPayload, CardioPayload } from '../../logic.ts'
 
@@ -50,6 +50,7 @@ afterEach(() => {
   delete g.LockService
   delete g.SpreadsheetApp
   delete g.ContentService
+  delete g.Session
 })
 
 describe('saveRowsIdempotent (через saveSession)', () => {
@@ -175,11 +176,50 @@ describe('parseSessionProgress (read-only факт)', () => {
     const m = parseSessionProgress(values, 'fullbody', 'Неделя 1')
     expect(Object.keys(m)).toEqual(['День 1'])
   })
+
+  it('exercise_id из 16-й колонки; старые строки без неё → пусто', () => {
+    const values = [
+      [...H, 'exercise_id'],
+      ['s1', 'fullbody', 'Неделя 1', '', 'День 1', 'Жим', '1', '', '10', '', '', '', 'completed', '', 't1', 'bench'],
+      ['s1', 'fullbody', 'Неделя 1', '', 'День 1', 'Тяга', '1', '', '10', '', '', '', 'completed', '', 't1'],
+    ]
+    const sets = parseSessionProgress(values, 'fullbody', 'Неделя 1')['День 1'].sets
+    expect(sets.map((s) => s.exercise_id)).toEqual(['bench', ''])
+  })
+})
+
+describe('backfillExerciseIds (разовый ADR-0002)', () => {
+  it('читает планы строк, пишет колонку 16 только при изменениях', () => {
+    const sessions = [
+      ['h'],
+      ['s1', 'fullbody', 'Неделя 1', '', 'День 1', 'Жим', 1, '', '10', '', '', '', 'completed', '', 't', ''],
+      ['s2', 'Нет плана', 'Неделя 1', '', 'День 1', 'Жим', 1, '', '10', '', '', '', 'completed', '', 't', ''],
+    ]
+    const plan = [['day', 'name', 'warmup', 'ID', 'Неделя 1'], [1, 'Жим', '', 'bench', '8']]
+    const writes: unknown[] = []
+    const g = globalThis as Record<string, unknown>
+    g.Logger = { log: () => {} }
+    g.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) }
+    const sheets: Record<string, unknown> = {
+      'Сессии': {
+        getLastRow: () => sessions.length,
+        getRange: (r: number, c: number, n: number, w: number) => ({
+          getValues: () => sessions,
+          setValues: (v: unknown) => writes.push({ r, c, n, w, v }),
+        }),
+      },
+      'План: fullbody': { getDataRange: () => ({ getValues: () => plan }) },
+    }
+    g.SpreadsheetApp = { getActive: () => ({ getSheetByName: (n: string) => sheets[n] ?? null }) }
+    expect(backfillExerciseIds()).toEqual({ updated: 1 })
+    expect(writes).toEqual([{ r: 2, c: 16, n: 2, w: 1, v: [['bench'], ['']] }])
+    delete g.Logger
+  })
 })
 
 // doPost: JSON-роутер для нативного клиента. ContentService замокан — возвращаем распарсенный JSON и MIME.
 describe('doPost (JSON-API)', () => {
-  function call(body: unknown) {
+  function call(body: unknown, owner = 'me@example.com') {
     const g = globalThis as Record<string, unknown>
     let mime = ''
     g.ContentService = {
@@ -189,10 +229,20 @@ describe('doPost (JSON-API)', () => {
         return o
       },
     }
+    const ss = g.SpreadsheetApp as { getActive?: () => object } | undefined
+    const active = ss && ss.getActive ? ss.getActive() : {}
+    g.SpreadsheetApp = { ...(ss || {}), getActive: () => ({ ...active, getOwner: () => ({ getEmail: () => owner }) }) }
+    g.Session = { getEffectiveUser: () => ({ getEmail: () => 'me@example.com' }) }
     const contents = typeof body === 'string' ? body : JSON.stringify(body)
     const res = doPost({ postData: { contents } } as unknown as GoogleAppsScript.Events.DoPost) as unknown as { text: string }
     return { json: JSON.parse(res.text), mime }
   }
+
+  it('не владелец таблицы → forbidden, action не вызывается', () => {
+    const g = globalThis as Record<string, unknown>
+    g.SpreadsheetApp = { getActive: () => ({ getSheets: () => { throw new Error('must not be called') } }) }
+    expect(call({ action: 'listPlans' }, 'other@example.com').json).toMatchObject({ ok: false, code: 'forbidden' })
+  })
 
   it('listPlans → ok:true, result, MIME JSON', () => {
     const g = globalThis as Record<string, unknown>

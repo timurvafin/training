@@ -144,6 +144,58 @@ test('parsePlanValues: parseRest форматы (90/90с, 1:30, 2мин/2 min) �
   assert.equal(sets[7].rest, undefined);  // abc
 });
 
+test('parsePlanValues: колонка «ID» (после A–C) → exercise_id = слаг, недели сдвинуты', () => {
+  const p = L.parsePlanValues([
+    ['day', 'name', 'warmup', ' ID ', 'Неделя 1'],
+    [1, 'Жим ногами', 'да', 'leg-press', '10×50'],
+    [1, 'Жим ногами', '', 'ignored', '8×100'],   // id берётся из первой строки упражнения
+    [1, 'Тяга', '', '', '10×30']                 // пустой id → название
+  ]);
+  assert.deepEqual(p.weeks, ['Неделя 1']);
+  assert.equal(p.days[0].exercises[0].exercise_id, 'leg-press');
+  assert.equal(p.days[0].exercises[0].name, 'Жим ногами');
+  assert.deepEqual(p.days[0].exercises[0].sets[1].byWeek['Неделя 1'], { reps: '8', weight: '100' });
+  assert.equal(p.days[0].exercises[1].exercise_id, 'Тяга');
+});
+
+test('parsePlanValues: «Отдых» + «ID» → rest в D, id в E, недели с F', () => {
+  const p = L.parsePlanValues([
+    ['day', 'name', 'warmup', 'Отдых', 'id', 'Неделя 1', 'Неделя 2'],
+    [1, 'Жим', '', '120', 'bench', '8×60', '8×62.5']
+  ]);
+  assert.deepEqual(p.weeks, ['Неделя 1', 'Неделя 2']);
+  const ex = p.days[0].exercises[0];
+  assert.equal(ex.exercise_id, 'bench');
+  assert.equal(ex.sets[0].rest, 120);
+  assert.deepEqual(ex.sets[0].byWeek['Неделя 2'], { reps: '8', weight: '62.5' });
+});
+
+test('planExerciseIds: имя → слаг из колонки «ID»; без колонки → {}', () => {
+  assert.deepEqual({ ...L.planExerciseIds([
+    ['day', 'name', 'warmup', 'Отдых', 'ID', 'Неделя 1'],
+    [1, 'Жим', '', '', 'bench', '8'], [1, 'Жим', '', '', '', '8'], [2, 'Тяга', '', '', 'row', '8'], [2, 'Мост', '', '', '', '8']
+  ]) }, { 'Жим': 'bench', 'Тяга': 'row' });
+  assert.deepEqual({ ...L.planExerciseIds([['day', 'name', 'warmup', 'Неделя 1'], [1, 'Жим', '', '8']]) }, {});
+});
+
+test('backfillSessionIds: заполняет пустые по (план, имя), не трогает заполненные, идемпотентна', () => {
+  const row = (plan, name, id) => ['s', plan, 'Неделя 1', '', 'День 1', name, 1, '', '8', '', '', '', 'completed', '', 't', id];
+  const values = [
+    ['header'],
+    row('fullbody', 'Жим', ''),
+    row('fullbody', 'Жим', 'custom'),         // already set → kept
+    row('fullbody', 'constructor', ''),       // prototype key → no id
+    row('other', 'Жим', ''),                  // plan without ids
+    ['s', 'fullbody', 'Неделя 1', '', 'День 1', 'Тяга'] // short legacy row (15 cols or less)
+  ];
+  const ids = { fullbody: { 'Жим': 'bench', 'Тяга': 'row' } };
+  const res = L.backfillSessionIds(values, ids);
+  assert.deepEqual(res.column, [['bench'], ['custom'], [''], [''], ['row']]);
+  assert.equal(res.updated, 2);
+  values.forEach((v, i) => { if (i) v[15] = res.column[i - 1][0]; });
+  assert.equal(L.backfillSessionIds(values, ids).updated, 0);
+});
+
 test('parsePlanValues: без notes — note пустой', () => {
   const p = L.parsePlanValues([['day', 'name', 'warmup', 'Неделя 16'], [1, 'Тяга', '', '8×30']]);
   assert.equal(p.days[0].exercises[0].note, '');
@@ -207,6 +259,11 @@ test('validateCardioPayload: лимиты длины строковых поле
   assert.ok(L.validateCardioPayload({ ...base, plan: 'x'.repeat(100), note: 'x'.repeat(500) }).ok); // на границе
 });
 
+test('validatePayload: exercise_id ≤ 100', () => {
+  assert.ok(L.validatePayload({ session_id: 's', sets: [{ name: 'e', exercise_id: 'x'.repeat(100) }] }).ok);
+  assert.equal(L.validatePayload({ session_id: 's', sets: [{ name: 'e', exercise_id: 'x'.repeat(101) }] }).code, 'too_long');
+});
+
 test('validatePayload: name-only набор + feel', () => {
   assert.ok(L.validatePayload({ session_id: 's', sets: [{ name: 'Тяга', reps: '10' }] }).ok);   // без exercise_id
   assert.equal(L.validatePayload({ session_id: 's', sets: [{}] }).code, 'bad_set');             // ни name, ни exercise_id
@@ -235,13 +292,17 @@ test('sanitizeCell: опасный префикс после ведущих пр
   assert.equal(L.sanitizeCell('  Жим'), '  Жим');             // безопасный текст не трогаем
 });
 
-test('buildSessionRows: 15 колонок (+feel), plan/week, warmup→yes, экранирование', () => {
+test('buildSessionRows: 16 колонок (+feel, +exercise_id), plan/week, warmup→yes, экранирование', () => {
   const payload = {
     session_id: '=evil', plan: 'fullbody', week: 'Неделя 16', date: '2026-06-04', day: 'День 1', status: 'completed', feel: '7',
-    sets: [{ name: '=HACK', set_index: 1, is_warmup: true, reps: '10', weight: '20', rpe: '', note: '@n' }]
+    sets: [{ name: '=HACK', set_index: 1, is_warmup: true, reps: '10', weight: '20', rpe: '', note: '@n' },
+      { name: 'Жим', exercise_id: 'leg-press', set_index: 1 }]
   };
-  const r = L.buildSessionRows(payload, 'NOW')[0];
-  assert.equal(r.length, 15);
+  const rows = L.buildSessionRows(payload, 'NOW');
+  const r = rows[0];
+  assert.equal(r.length, 16);
+  assert.equal(r[15], '');            // no exercise_id → empty
+  assert.equal(rows[1][15], 'leg-press');
   assert.equal(r[0], "'=evil");       // session_id экранирован
   assert.equal(r[1], 'fullbody');     // plan
   assert.equal(r[2], 'Неделя 16');    // week
@@ -271,6 +332,13 @@ test('collectSets: учитывает done или повторы, индекси
   assert.equal(out[1].set_index, 2);
 });
 
+test('collectSets: exercise_id только если в плане есть слаг (≠ названию)', () => {
+  const s = { reps: '10', weight: '', rpe: '', is_warmup: false, done: true };
+  const out = L.collectSets([{ exercise_id: 'leg-press', name: 'Жим ногами', sets: [s] }, { exercise_id: 'Тяга', name: 'Тяга', sets: [s] }]);
+  assert.equal(out[0].exercise_id, 'leg-press');
+  assert.equal(out[1].exercise_id, '');   // legacy plan: id fell back to name → not sent
+});
+
 test('collectSets: пустой вход', () => { assert.deepEqual(L.collectSets([]), []); });
 
 test('validateCardioPayload', () => {
@@ -282,11 +350,27 @@ test('validateCardioPayload', () => {
   assert.equal(L.validateCardioPayload({ session_id: 's', duration: '0' }).code, 'bad_duration');
   assert.equal(L.validateCardioPayload({ session_id: 's', duration: '40', hr: '400' }).code, 'bad_hr');
   assert.equal(L.validateCardioPayload({ session_id: 's', duration: '40', rpe: '11' }).code, 'bad_rpe');
+  assert.ok(L.validateCardioPayload({ session_id: 's', duration: '40', feel: '10' }).ok);
+  assert.ok(L.validateCardioPayload({ session_id: 's', duration: '40', feel: '' }).ok);
+  assert.equal(L.validateCardioPayload({ session_id: 's', duration: '40', feel: '0' }).code, 'bad_feel');
+  assert.equal(L.validateCardioPayload({ session_id: 's', duration: '40', feel: 'abc' }).code, 'bad_feel');
 });
 
-test('buildCardioRow: 11 колонок, экранирование', () => {
-  const r = L.buildCardioRow({ session_id: '=evil', plan: 'Восстановление', week: 'Неделя 1', date: '2026-06-05', day: 'Кардио 1', type: '=HACK', duration: '40', hr: '130', rpe: '5', note: '@n' }, 'NOW');
-  assert.equal(r.length, 11);
+test('parseCardioProgress: feel из 12-й колонки, старые строки → пусто', () => {
+  const m = L.parseCardioProgress([
+    ['h'],
+    ['c1', 'p', 'Неделя 1', '2026-06-05', 'Кардио 1', 'Эллипс', '40', '', '', '', '2026-06-05T10:00:00Z', '6'],
+    ['c2', 'p', 'Неделя 1', '2026-06-06', 'Кардио 2', 'Эллипс', '30', '', '', '', '2026-06-06T10:00:00Z']
+  ], 'p', 'Неделя 1');
+  assert.equal(m['Кардио 1'].feel, '6');
+  assert.equal(m['Кардио 2'].feel, '');
+});
+
+test('buildCardioRow: 12 колонок (+feel), экранирование', () => {
+  const r = L.buildCardioRow({ session_id: '=evil', plan: 'Восстановление', week: 'Неделя 1', date: '2026-06-05', day: 'Кардио 1', type: '=HACK', duration: '40', hr: '130', rpe: '5', note: '@n', feel: '7' }, 'NOW');
+  assert.equal(r.length, 12);
+  assert.equal(r[11], '7');       // самочувствие
+  assert.equal(L.buildCardioRow({ session_id: 's', duration: '40' }, 'NOW')[11], ''); // без feel → пусто
   assert.equal(r[0], "'=evil");   // session_id экранирован
   assert.equal(r[4], 'Кардио 1');
   assert.equal(r[5], "'=HACK");   // вид экранирован
@@ -295,4 +379,10 @@ test('buildCardioRow: 11 колонок, экранирование', () => {
   assert.equal(r[8], '5');        // rpe
   assert.equal(r[9], "'@n");      // заметка экранирована
   assert.equal(r[10], 'NOW');     // время записи
+});
+
+test('dateCell: Date object from Sheets → YYYY-MM-DD, strings as is', () => {
+  assert.strictEqual(L.dateCell(new Date(2026, 8, 7)), '2026-09-07');
+  assert.strictEqual(L.dateCell('2026-06-04'), '2026-06-04');
+  assert.strictEqual(L.dateCell(null), '');
 });

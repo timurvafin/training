@@ -12,15 +12,16 @@
 import {
   parsePlanValues, validatePayload, validateCardioPayload,
   buildSessionRows, buildCardioRow, sanitizePrefs, parseSessionProgress, parseCardioProgress,
+  planExerciseIds, backfillSessionIds,
   type Plan, type SessionPayload, type CardioPayload, type ValidationResult, type SaveResult, type SheetRow,
   type Prefs, type BootstrapResult, type ProgressMap,
 } from './logic'
 
 const PLAN_PREFIX = 'План: '   // план = вкладка с таким префиксом, напр. «План: fullbody»
 const SESSIONS_SHEET = 'Сессии'
-const SESSION_COL_COUNT = 15 // ширина «Сессии» — см. DATA-CONTRACT.md
+const SESSION_COL_COUNT = 16 // ширина «Сессии» — см. DATA-CONTRACT.md
 const CARDIO_SHEET = 'Кардио'
-const CARDIO_COL_COUNT = 11  // ширина «Кардио» — см. DATA-CONTRACT.md
+const CARDIO_COL_COUNT = 12  // ширина «Кардио» — см. DATA-CONTRACT.md
 
 function doGet(_e: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.HtmlOutput {
   return HtmlService.createHtmlOutputFromFile('index')
@@ -42,7 +43,10 @@ export function doPost(e: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Cont
   try { body = JSON.parse((e && e.postData && e.postData.contents) || '') } catch (err) { body = null }
   const action = body && typeof body === 'object' ? String(body.action ?? '') : ''
   const args = body && body.args != null ? body.args : []
-  if (!body || typeof body !== 'object' || !Array.isArray(args)) {
+  if (!isOwner()) {
+    // Defense in depth: deployment is "Only myself", but also require the caller to own the spreadsheet.
+    out = { ok: false, code: 'forbidden', error: 'Доступ только владельцу таблицы' }
+  } else if (!body || typeof body !== 'object' || !Array.isArray(args)) {
     out = { ok: false, code: 'bad_request', error: 'Ожидается JSON { action, args: [] }' }
   } else if (!Object.prototype.hasOwnProperty.call(API, action)) {
     out = { ok: false, code: 'bad_action', error: 'Неизвестный action: ' + action }
@@ -50,6 +54,15 @@ export function doPost(e: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Cont
     try { out = { ok: true, result: API[action](...args) } } catch (err) { out = { ok: false, code: 'exception', error: String(err) } }
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON)
+}
+
+/** Caller (executeAs USER_ACCESSING) is the spreadsheet owner. */
+function isOwner(): boolean {
+  try {
+    const me = Session.getEffectiveUser().getEmail()
+    const owner = SpreadsheetApp.getActive().getOwner()
+    return !!me && !!owner && owner.getEmail() === me
+  } catch (e) { return false }
 }
 
 /** Список доступных планов = вкладки «План: <name>» → массив имён (без префикса). */
@@ -171,6 +184,34 @@ export function saveSession(payload: SessionPayload): SaveResult {
 /** Идемпотентно записать кардио-тренировку (одна строка) в лист «Кардио». payload — см. DATA-CONTRACT.md. */
 export function saveCardio(payload: CardioPayload): SaveResult {
   return saveRowsIdempotent(CARDIO_SHEET, CARDIO_COL_COUNT, payload, validateCardioPayload, (p, now) => [buildCardioRow(p, now)])
+}
+
+/**
+ * One-off ADR-0002 backfill, run manually from the Apps Script editor: fills empty «Сессии» col 16 (exercise_id)
+ * from the row's plan («План: <col B>») by exercise name, if that plan has an «ID» column. Idempotent.
+ */
+export function backfillExerciseIds(): { updated: number } {
+  const ss = SpreadsheetApp.getActive()
+  const sheet = ss.getSheetByName(SESSIONS_SHEET)
+  if (!sheet || sheet.getLastRow() < 2) return { updated: 0 }
+  const lock = LockService.getScriptLock()
+  if (!lock.tryLock(30000)) throw new Error('Сервер занят, повтори позже')
+  try {
+    const values = sheet.getRange(1, 1, sheet.getLastRow(), SESSION_COL_COUNT).getValues()
+    const idsByPlan: Record<string, Record<string, string>> = Object.create(null)
+    for (let r = 1; r < values.length; r++) {
+      const plan = String(values[r][1] ?? '').trim()
+      if (!plan || plan in idsByPlan) continue
+      const ps = ss.getSheetByName(PLAN_PREFIX + plan)
+      idsByPlan[plan] = ps ? planExerciseIds(ps.getDataRange().getValues()) : {}
+    }
+    const res = backfillSessionIds(values, idsByPlan)
+    if (res.updated) sheet.getRange(2, SESSION_COL_COUNT, res.column.length, 1).setValues(res.column)
+    Logger.log('backfillExerciseIds: заполнено ' + res.updated)
+    return { updated: res.updated }
+  } finally {
+    lock.releaseLock()
+  }
 }
 
 /** Утилита для ручной проверки из редактора Apps Script. */

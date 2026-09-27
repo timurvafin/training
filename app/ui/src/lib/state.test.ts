@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildState, buildPayload, findDay, isCardio, DEFAULT_REST } from './state.ts'
+import { buildState, buildPayload, buildStateFromProgress, findDay, isCardio, DEFAULT_REST } from './state.ts'
 import type { PlanDay, Plan, SessionPayload } from './types.ts'
 
 // Минимальный план-фикстура в форме getPlan (см. DATA-CONTRACT.md / gas.ts MOCK_PLAN).
@@ -130,5 +130,29 @@ describe('buildPayload', () => {
     expect(buildPayload(s)).not.toBeNull()
     s.duration = ''
     expect(buildPayload(s)).toBeNull()
+  })
+})
+
+describe('buildStateFromProgress', () => {
+  const set = (exercise: string, exercise_id: string) =>
+    ({ exercise, exercise_id, set_index: 1, is_warmup: false, reps: '10', weight: '', rpe: '', note: '' })
+  it('факт ↔ план по exercise_id, если есть; иначе по имени', () => {
+    const day: PlanDay = { ...strengthDay, exercises: [{ ...strengthDay.exercises[0], exercise_id: 'leg-press' }] }
+    const prog = { sets: [set('Старое имя', 'leg-press'), set('Жим ногами', '')], status: 'completed', feel: '', date: '', session_id: 's' }
+    const s = buildStateFromProgress(day, W1, 'fullbody', prog)
+    expect(s.exercises.map((e) => [e.exercise_id, e.name, e.note])).toEqual([
+      ['leg-press', 'Старое имя', 'RIR 1-2'], // renamed in plan, still matched by id
+      ['Жим ногами', 'Жим ногами', 'RIR 1-2'], // legacy row → by name
+    ])
+  })
+
+  it('exercise_id из плана уходит в payload (для легаси id=имя — пусто)', () => {
+    const day: PlanDay = { ...strengthDay, exercises: [{ ...strengthDay.exercises[0], exercise_id: 'leg-press' }] }
+    const s = buildState(day, W1, 'fullbody')
+    s.exercises[0].sets[0].done = true
+    expect((buildPayload(s) as SessionPayload).sets[0].exercise_id).toBe('leg-press')
+    const legacy = buildState(strengthDay, W1, 'fullbody')
+    legacy.exercises[0].sets[0].done = true
+    expect((buildPayload(legacy) as SessionPayload).sets[0].exercise_id).toBe('')
   })
 })

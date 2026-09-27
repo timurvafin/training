@@ -78,16 +78,18 @@ export function buildStateFromProgress(day: PlanDay, week: string, planNm: strin
     }
   }
   // Силовая: группируем факт по упражнению (в порядке появления); note берём из плана, если есть.
-  const noteByName: Record<string, string> = {}
-  ;(day.exercises || []).forEach((ex) => { noteByName[ex.name] = ex.note || '' })
+  // Match fact → plan by exercise_id when the row has one (ADR-0002), else by name.
+  const noteByKey: Record<string, string> = {}
+  ;(day.exercises || []).forEach((ex) => { noteByKey[ex.name] = ex.note || ''; noteByKey[ex.exercise_id] = ex.note || '' })
   const exMap: Record<string, SessionExercise> = {}
   const order: string[] = []
   ;(prog.sets || []).forEach((s) => {
-    if (!exMap[s.exercise]) {
-      exMap[s.exercise] = { exercise_id: s.exercise, name: s.exercise, note: noteByName[s.exercise] || '', sets: [] }
-      order.push(s.exercise)
+    const key = s.exercise_id || s.exercise
+    if (!exMap[key]) {
+      exMap[key] = { exercise_id: key, name: s.exercise, note: noteByKey[key] || '', sets: [] }
+      order.push(key)
     }
-    exMap[s.exercise].sets.push({
+    exMap[key].sets.push({
       reps: s.reps || '', weight: s.weight || '', rpe: s.rpe || '', is_warmup: !!s.is_warmup,
       done: true, target_reps: '', note: s.note || '',
     })

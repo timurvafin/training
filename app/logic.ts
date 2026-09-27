@@ -37,6 +37,7 @@ export interface Prefs {
 // Факт по выполненному дню (read-only просмотр) — derive из «Сессии»/«Кардио».
 export interface ProgressSet {
   exercise: string
+  exercise_id: string // slug from «Сессии» col 16; '' for rows written before ADR-0002
   set_index: number | string
   is_warmup: boolean
   reps: string
@@ -127,6 +128,7 @@ export interface CardioPayload {
   hr?: string
   rpe?: string
   note?: string
+  feel?: string
 }
 
 // Тип строки листа (значения ячеек).
@@ -155,6 +157,17 @@ function isRestHeader(h: unknown): boolean {
   const s = String(h == null ? '' : h).trim().toLowerCase()
   if (!s) return false
   return s === 'отдых' || s === 'rest' || s.indexOf('отдых') === 0 || s.indexOf('rest') === 0
+}
+
+// Optional service column «ID» (exercise slug, ADR-0002) right after the structural columns.
+function isIdHeader(h: unknown): boolean {
+  return String(h == null ? '' : h).trim().toLowerCase() === 'id'
+}
+
+// Index of the «ID» column: D (3) without «Отдых», E (4) after it; -1 if absent.
+function findIdCol(header: unknown[]): number {
+  const c = isRestHeader(header[3]) ? 4 : 3
+  return isIdHeader(header[c]) ? c : -1
 }
 
 // Парсинг ячейки отдыха → число секунд или undefined (пусто/нечисловое/вне диапазона).
@@ -189,7 +202,9 @@ export function parsePlanValues(values: unknown[][], notes?: unknown[][]): Plan 
   // Авто-детект rest-колонки в D (индекс 3). Есть → restCol=3, недели с 4; нет → недели с 3.
   const hasRest = isRestHeader(header[3])
   const restCol = hasRest ? 3 : -1
-  const firstWeekCol = hasRest ? 4 : 3
+  // Optional «ID» column after A–C (+ «Отдых») → weeks shift right by one.
+  const idCol = findIdCol(header)
+  const firstWeekCol = (hasRest ? 4 : 3) + (idCol >= 0 ? 1 : 0)
 
   const weekCols: { label: string; col: number }[] = []
   for (let c = firstWeekCol; c < header.length; c++) {
@@ -212,7 +227,9 @@ export function parsePlanValues(values: unknown[][], notes?: unknown[][]): Plan 
     const d = dayMap[day]
     if (!d._ex![name]) {
       const note = notes && notes[r] ? String(notes[r][1] || '').trim() : ''
-      d._ex![name] = { exercise_id: name, name: name, note: note, sets: [] } // ключ = название
+      // exercise_id = slug from «ID» of the exercise's first row, else the name (legacy plans).
+      const id = idCol >= 0 ? String(row[idCol] ?? '').trim() : ''
+      d._ex![name] = { exercise_id: id || name, name: name, note: note, sets: [] }
       d.exercises.push(d._ex![name])
     }
     const ex = d._ex![name]
@@ -256,6 +273,7 @@ export function validatePayload(p: SessionPayload | null | undefined): Validatio
   for (let i = 0; i < p.sets.length; i++) {
     const s = p.sets[i]
     if (!s || (!s.name && !s.exercise_id)) return { ok: false, code: 'bad_set', error: 'Подход без названия (#' + i + ')' }
+    if (s.exercise_id != null && String(s.exercise_id).length > 100) return { ok: false, code: 'too_long', error: 'exercise_id слишком длинный (#' + i + ')' }
     if (s.name != null && String(s.name).length > 200) return { ok: false, code: 'too_long', error: 'Название: слишком длинно (#' + i + ')' }
     if (s.note != null && String(s.note).length > 500) return { ok: false, code: 'too_long', error: 'Заметка: слишком длинно (#' + i + ')' }
     // reps/weight — свободный текст; только лимит длины
@@ -287,7 +305,7 @@ export function sanitizeCell(v: unknown): string {
 }
 
 // payload + момент времени → 2D строки для «Сессии» (порядок колонок = DATA-CONTRACT.md).
-// session_id | plan | week | date | day | name | set_index | is_warmup | reps | weight | rpe | note | status | feel | saved_at
+// session_id | plan | week | date | day | name | set_index | is_warmup | reps | weight | rpe | note | status | feel | saved_at | exercise_id
 export function buildSessionRows(payload: SessionPayload, nowIso: string): SheetRow[] {
   return payload.sets.map((s) => {
     return [
@@ -306,6 +324,7 @@ export function buildSessionRows(payload: SessionPayload, nowIso: string): Sheet
       payload.status || '',
       payload.feel === '' || payload.feel == null ? '' : sanitizeCell(payload.feel),
       nowIso,
+      sanitizeCell(s.exercise_id),
     ]
   })
 }
@@ -321,7 +340,8 @@ export function collectSets(exercises: { exercise_id: string; name: string; sets
       if (s.done || (s.reps !== '' && s.reps != null)) {
         k++
         out.push({
-          exercise_id: ex.exercise_id, name: ex.name, set_index: k,
+          // exercise_id only when the plan has a real slug (legacy plans fall back to the name → leave empty).
+          exercise_id: ex.exercise_id !== ex.name ? ex.exercise_id : '', name: ex.name, set_index: k,
           is_warmup: !!s.is_warmup, reps: s.reps, weight: s.weight, rpe: s.rpe, note: '',
         })
       }
@@ -344,6 +364,7 @@ export function validateCardioPayload(p: CardioPayload | null | undefined): Vali
   if (!(d > 0 && d < 1000)) return { ok: false, code: 'bad_duration', error: 'Длительность вне диапазона' }
   if (p.hr !== '' && p.hr != null) { const h = Number(p.hr); if (!(h > 0 && h < 300)) return { ok: false, code: 'bad_hr', error: 'Пульс вне диапазона' } }
   if (p.rpe !== '' && p.rpe != null) { const r = Number(p.rpe); if (!(r >= 1 && r <= 10)) return { ok: false, code: 'bad_rpe', error: 'RPE вне 1–10' } }
+  if (p.feel !== '' && p.feel != null) { const f = Number(p.feel); if (!(f >= 1 && f <= 10)) return { ok: false, code: 'bad_feel', error: 'Самочувствие вне 1–10' } }
   return { ok: true }
 }
 
@@ -357,8 +378,17 @@ function savedAtKey(v: unknown, rowIdx: number): number {
   return Number.isFinite(t) ? t : rowIdx
 }
 
+// Date cell from Sheets (Date object in script timezone) → 'YYYY-MM-DD'; strings pass through.
+export function dateCell(v: unknown): string {
+  if (v instanceof Date) {
+    const p2 = (n: number) => (n < 10 ? '0' : '') + n
+    return v.getFullYear() + '-' + p2(v.getMonth() + 1) + '-' + p2(v.getDate())
+  }
+  return String(v ?? '')
+}
+
 // Факт из «Сессии» по дням. Колонки (DATA-CONTRACT.md / buildSessionRows):
-// 0 session_id | 1 plan | 2 week | 3 date | 4 day | 5 name | 6 set_index | 7 is_warmup | 8 reps | 9 weight | 10 rpe | 11 note | 12 status | 13 feel | 14 saved_at.
+// 0 session_id | 1 plan | 2 week | 3 date | 4 day | 5 name | 6 set_index | 7 is_warmup | 8 reps | 9 weight | 10 rpe | 11 note | 12 status | 13 feel | 14 saved_at | 15 exercise_id.
 // Несколько сессий на один день → берём последнюю по saved_at (колонка 14). Сравнение plan/week — строковое c trim.
 export function parseSessionProgress(values: unknown[][], planName: string, week: string): ProgressMap {
   const out: ProgressMap = {}
@@ -388,21 +418,21 @@ export function parseSessionProgress(values: unknown[][], planName: string, week
     })
     const rows = sessions[bestSid].rows
     const sets: ProgressSet[] = rows.map((row) => ({
-      exercise: String(row[5] ?? ''), set_index: (row[6] as number | string) ?? '',
+      exercise: String(row[5] ?? ''), exercise_id: String(row[15] ?? '').trim(), set_index: (row[6] as number | string) ?? '',
       is_warmup: truthyFlag(row[7]), reps: String(row[8] ?? ''), weight: String(row[9] ?? ''),
       rpe: String(row[10] ?? ''), note: String(row[11] ?? ''),
     }))
     const first = rows[0]
     out[day] = {
       sets, status: String(first[12] ?? ''), feel: String(first[13] ?? ''),
-      date: String(first[3] ?? ''), session_id: bestSid, cardio: false,
+      date: dateCell(first[3]), session_id: bestSid, cardio: false,
     }
   })
   return out
 }
 
 // Факт из «Кардио» по дням (одна строка на тренировку). Колонки (buildCardioRow):
-// 0 session_id | 1 plan | 2 week | 3 date | 4 day | 5 type | 6 duration | 7 hr | 8 rpe | 9 note | 10 saved_at.
+// 0 session_id | 1 plan | 2 week | 3 date | 4 day | 5 type | 6 duration | 7 hr | 8 rpe | 9 note | 10 saved_at | 11 feel.
 // Несколько записей на день → последняя по saved_at (колонка 10).
 export function parseCardioProgress(values: unknown[][], planName: string, week: string): ProgressMap {
   const out: ProgressMap = {}
@@ -422,12 +452,51 @@ export function parseCardioProgress(values: unknown[][], planName: string, week:
   Object.keys(byDay).forEach((day) => {
     const row = byDay[day].row
     out[day] = {
-      sets: [], status: 'completed', feel: '', date: String(row[3] ?? ''), session_id: String(row[0] ?? ''),
+      sets: [], status: 'completed', feel: String(row[11] ?? ''), date: dateCell(row[3]), session_id: String(row[0] ?? ''),
       cardio: true, type: String(row[5] ?? ''), duration: String(row[6] ?? ''),
       hr: String(row[7] ?? ''), rpe: String(row[8] ?? ''), note: String(row[9] ?? ''),
     }
   })
   return out
+}
+
+// === ADR-0002 backfill of «Сессии».exercise_id (pure part; server.ts backfillExerciseIds does I/O) ===
+
+// Plan sheet values → { exercise name → slug } from the «ID» column (first non-empty id per name wins).
+// Plans without the column → {} (nothing to backfill from).
+export function planExerciseIds(values: unknown[][]): Record<string, string> {
+  const out: Record<string, string> = Object.create(null) // no prototype keys («constructor» etc.)
+  if (!values || !values.length) return out
+  const idCol = findIdCol(values[0])
+  if (idCol < 0) return out
+  for (let r = 1; r < values.length; r++) {
+    const name = String(values[r][1] ?? '').trim()
+    const id = String(values[r][idCol] ?? '').trim()
+    if (name && id && !out[name]) out[name] = id
+  }
+  return out
+}
+
+// «Сессии» values + { plan → { name → slug } } → new values for column 16 (data rows, 1 cell each) + fill count.
+// Idempotent: non-empty exercise_id is kept as is; empty → id by (plan, name) or stays empty.
+export function backfillSessionIds(
+  values: unknown[][], idsByPlan: Record<string, Record<string, string>>,
+): { column: string[][]; updated: number } {
+  const column: string[][] = []
+  let updated = 0
+  for (let r = 1; r < (values || []).length; r++) {
+    const row = values[r] || []
+    const cur = String(row[15] ?? '')
+    if (cur.trim()) { column.push([cur]); continue }
+    const own = (o: Record<string, unknown>, k: string) => Object.prototype.hasOwnProperty.call(o, k)
+    const plan = String(row[1] ?? '').trim()
+    const name = String(row[5] ?? '').trim()
+    const ids = own(idsByPlan, plan) ? idsByPlan[plan] : {}
+    const id = own(ids, name) ? String(ids[name]) : ''
+    if (id) updated++
+    column.push([sanitizeCell(id)])
+  }
+  return { column, updated }
 }
 
 // Whitelist + лимиты длины для блоба PREFS. Клиент шлёт полный снимок — берём только известные ключи.
@@ -456,5 +525,6 @@ export function buildCardioRow(payload: CardioPayload, nowIso: string): SheetRow
     payload.rpe === '' || payload.rpe == null ? '' : payload.rpe,
     sanitizeCell(payload.note),
     nowIso,
+    payload.feel === '' || payload.feel == null ? '' : sanitizeCell(payload.feel),
   ]
 }
