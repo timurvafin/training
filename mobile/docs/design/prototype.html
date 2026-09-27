@@ -15,6 +15,7 @@
   --accent:#0058D0; --on-accent:#FFFFFF;
   --success:#1E7D34; --on-success:#FFFFFF; --done-bg:#EAF6EC;
   --next-bg:#E8F0FC;
+  --seg-thumb:#FFFFFF; --seg-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04);
   --warn:#8A5A00; --warn-bar:#B87A00;
   --danger:#C8001A; --on-danger:#FFFFFF;
   --warmup:#B83A00;
@@ -37,6 +38,7 @@
     --accent:#4DA3FF; --on-accent:#000000;
     --success:#34D05A; --on-success:#000000; --done-bg:#0F2A16;
     --next-bg:#10233F;
+    --seg-thumb:#636366; --seg-shadow:none;
     --warn:#FFC53D; --warn-bar:#FFC53D;
     --danger:#FF6B6B; --on-danger:#000000;
     --warmup:#FF8F4D;
@@ -52,6 +54,7 @@
   --accent:#4DA3FF; --on-accent:#000000;
   --success:#34D05A; --on-success:#000000; --done-bg:#0F2A16;
   --next-bg:#10233F;
+  --seg-thumb:#636366; --seg-shadow:none;
   --warn:#FFC53D; --warn-bar:#FFC53D;
   --danger:#FF6B6B; --on-danger:#000000;
   --warmup:#FF8F4D;
@@ -132,12 +135,15 @@ button{cursor:pointer}
 .week-btn .plan{color:var(--label2);font-weight:400;font-size:var(--f-foot);line-height:1.25}
 .hdr{gap:var(--s2)}
 .seg{container-type:inline-size;display:flex;gap:2px;background:var(--fill);border-radius:var(--r-full);padding:2px;overflow-x:auto;scrollbar-width:none}
-.seg button{flex:1 0 0;min-width:0;min-height:var(--t-min);border-radius:var(--r-full);font-size:var(--f-head);font-weight:600;color:var(--label);white-space:nowrap;padding:0 var(--s2)!important;transition:background var(--d-state) ease-in-out}
-.seg button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.seg button{flex:1 0 0;min-width:0;min-height:var(--t-min);border-radius:var(--r-full);font-size:var(--f-head);font-weight:400;color:var(--label);white-space:nowrap;padding:0 var(--s2)!important;transition:background var(--d-state) ease-in-out,box-shadow var(--d-state) ease-in-out}
+.seg button[aria-selected="true"]{background:var(--seg-thumb);box-shadow:var(--seg-shadow);font-weight:600}
 .seg .ok{color:var(--success);margin-left:2px}
 .seg .sl{display:none}
 @container (max-width: 350px){.seg .fl2{display:none}.seg .sl{display:inline}}
-.seg button[aria-selected="true"] .ok{color:var(--on-accent)}
+.seg button[aria-selected="true"] .ok{color:var(--label)}
+.dprog{margin-top:var(--s2);font-size:var(--f-sub);color:var(--label2)}
+.dprog .pbar{margin-top:var(--s1);background:var(--sep)}
+.dprog .pbar i{background:var(--success)}
 .sync{display:flex;align-items:center;gap:var(--s2);min-height:var(--t-min);font-size:var(--f-sub);color:var(--label2);margin-top:var(--s1)}
 .sync .txt{flex:1}
 .sync.k-sent{color:var(--success)} .sync.k-offline{color:var(--warn)} .sync.k-rejected,.sync.k-error{color:var(--danger)}
@@ -155,8 +161,9 @@ button{cursor:pointer}
 .card{background:var(--surface);border-radius:var(--r-md);margin-bottom:var(--s6);overflow:hidden}
 .card-h{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s2);padding:var(--s4) var(--s4) var(--s2)}
 .card-h h2{margin:0;font-size:var(--f-title3);font-weight:600;line-height:1.25;min-width:0;overflow-wrap:anywhere}
-.cnt{font-size:var(--f-cap1);color:var(--label2);white-space:nowrap;display:flex;align-items:center;gap:var(--s1)}
-.cnt.all{color:var(--success);font-weight:600}
+.cnt{font-size:var(--f-sub);font-weight:600;color:var(--label2);background:var(--fill);border-radius:var(--r-full);padding:2px var(--s2);white-space:nowrap;display:flex;align-items:baseline;gap:var(--s1);flex:none}
+.cnt.all{color:var(--success);background:var(--done-bg)}
+.cnt .ic{align-self:center}
 .note{display:flex;gap:var(--s2);align-items:flex-start;text-align:left;width:100%;padding:var(--s2) var(--s4)!important;min-height:var(--t-min);font-size:var(--f-callout);color:var(--label2);line-height:1.35}
 .note .ic{color:var(--label2);margin-top:2px}
 .note span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
@@ -166,7 +173,7 @@ button{cursor:pointer}
 .cols span{text-align:center}
 .set{min-height:68px;padding-top:var(--s2);padding-bottom:var(--s2);border-top:.5px solid var(--sep);transition:background var(--d-state) ease-in-out}
 .set.next{background:var(--next-bg);box-shadow:inset 4px 0 0 var(--accent)}
-.set.done{background:var(--done-bg)}
+.set.done .fld input,.set.done .rpe{color:var(--label2)}
 .num{grid-area:num;width:44px;min-height:var(--t-pri);display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:var(--r-sm);font-size:var(--f-body);color:var(--label)}
 .set.next .num b{font-size:var(--f-head);font-weight:700}
 .num b{font-weight:400}
@@ -176,13 +183,14 @@ button{cursor:pointer}
 .fld.reps{grid-area:reps}.fld.wt{grid-area:wt}
 .fl{display:none;font-size:var(--f-foot);color:var(--label2);margin-bottom:2px}
 .fld input,.ro-val{width:100%;height:var(--t-pri);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--fill);text-align:center;font-size:var(--f-setv);font-weight:600;padding:0 var(--s1)}
-.fld input::placeholder{color:var(--label3);font-weight:400}
+.fld input::placeholder{color:var(--label2);font-weight:400}
+.fld.plan input{color:var(--label2);font-weight:400}
 .fld.has-unit input{padding-right:26px}
 .fld.txt input{font-size:var(--f-sub)}
 .unit{position:absolute;right:8px;bottom:0;height:var(--t-pri);display:flex;align-items:center;font-size:var(--f-foot);color:var(--label2);pointer-events:none}
 .ro-val{display:flex;align-items:center;justify-content:center;border-color:transparent;background:none}
-.rpe{grid-area:rpe;min-width:var(--t-min);height:var(--t-pri);border:1px solid var(--border)!important;border-radius:var(--r-sm);background:var(--fill)!important;font-size:var(--f-body);font-weight:600;display:flex;align-items:center;justify-content:center;gap:2px}
-.rpe.empty{color:var(--label3);font-weight:400}
+.rpe{grid-area:rpe;min-width:var(--t-min);height:var(--t-pri);border-radius:var(--r-sm);font-size:var(--f-setv);font-weight:600;display:flex;align-items:center;justify-content:center;gap:2px}
+.rpe.empty{color:var(--label2);font-weight:400}
 .rpe .hi{font-size:var(--f-cap1);color:var(--danger)}
 .chk{grid-area:chk;width:var(--t-pri);height:var(--t-pri);display:grid;place-items:center;margin-left:4px;font-size:30px;color:var(--border)}
 .chk[aria-pressed="true"]{color:var(--success)}
@@ -191,7 +199,7 @@ button{cursor:pointer}
 .stepper .ctl{display:flex;align-items:center;gap:var(--s3)}
 .stepper button{width:var(--t-min);height:var(--t-min);border-radius:var(--r-sm);background:var(--fill)!important;border:1px solid var(--border)!important;color:var(--accent);font-size:20px;display:grid;place-items:center}
 .stepper output{min-width:2ch;text-align:center;font-size:var(--f-body);font-weight:600;color:var(--label)}
-.finish-wrap{margin-top:var(--s8)}
+.finish-wrap{margin-top:var(--s2)}
 .hint{font-size:var(--f-foot);color:var(--label2);text-align:center;margin:var(--s2) 0 0}
 .empty{text-align:center;padding:var(--s8) var(--s4);color:var(--label2);font-size:var(--f-callout)}
 .empty .t{font-size:var(--f-title3);font-weight:600;color:var(--label);margin:0 0 var(--s2)}
@@ -201,7 +209,8 @@ button{cursor:pointer}
 .crow input,.crow select{height:var(--t-pri);width:140px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--fill);font-size:var(--f-setv);font-weight:600;text-align:center;padding:0 var(--s2)}
 .crow select{font-size:var(--f-body);text-align:left}
 .crow input::placeholder{color:var(--label3);font-weight:400}
-.crow .rpe{width:120px}
+.crow .rpe{width:120px;border:1px solid var(--border)!important;background:var(--fill)!important;font-size:var(--f-body)}
+.crow .rpe.empty{color:var(--label3)}
 .crow .val{font-size:var(--f-setv);font-weight:600}
 
 /* Dynamic Type XL (and any row whose values don't fit): two-line row, inline labels */
@@ -228,6 +237,8 @@ button{cursor:pointer}
 .dex{font-size:calc(15px*var(--tsd));font-weight:600;overflow-wrap:anywhere}
 .dstate{font-size:calc(13px*var(--tsd));color:var(--label2)}
 .over .dstate{color:var(--warn);font-weight:600}
+.dnext{margin-top:var(--s2);font-size:calc(15px*var(--tsd));color:var(--label2);overflow-wrap:anywhere}
+.dnext b{font-weight:600;color:var(--label)}
 .drow2{display:flex;gap:var(--s3);margin-top:var(--s2)}
 .drow2{flex-wrap:wrap}
 .drow2 button{flex:1;min-height:var(--t-dock);border-radius:var(--r-full);background:var(--dock-btn)!important;color:var(--accent);font-size:calc(17px*var(--tsd));white-space:nowrap;font-weight:600;display:flex;align-items:center;justify-content:center;gap:var(--s1)}
@@ -320,7 +331,7 @@ button{cursor:pointer}
 
 /* ===== Reduce Motion: slides → 150ms crossfade, instant tints, static spinner ===== */
 @media (prefers-reduced-motion: reduce){
-  .set,.seg button,.switch,.switch::after,.pbar i{transition:none!important}
+  .set,.seg button,.cnt,.switch,.switch::after,.pbar i{transition:none!important}
   .spin{animation:none;border-top-color:var(--sep);border-color:var(--label2)}
   .sheet,.asheet,.menu{animation:fade 150ms ease-out!important}
   #dock,#dock.open{transform:none;opacity:0;transition:opacity 150ms,visibility 0s 150ms}
@@ -468,8 +479,8 @@ function buildForm(planName, wk, di) {
   if ((d.empty || []).includes(wk)) return { empty: true };
   return { exercises: d.ex.map(e => {
     const sets = [];
-    e.warm.forEach(([r, wf, rest]) => sets.push({ id: ++uid, warm: true, planReps: r, reps: '', weight: wf(wk), rpe: '', done: false, rest }));
-    for (let i = 0; i < e.work[0]; i++) sets.push({ id: ++uid, warm: false, planReps: e.work[1], reps: '', weight: e.work[2](wk), rpe: '', done: false, rest: e.work[3] });
+    e.warm.forEach(([r, wf, rest]) => sets.push({ id: ++uid, warm: true, planReps: r, reps: '', weight: wf(wk), planWeight: wf(wk), rpe: '', done: false, rest }));
+    for (let i = 0; i < e.work[0]; i++) sets.push({ id: ++uid, warm: false, planReps: e.work[1], reps: '', weight: e.work[2](wk), planWeight: e.work[2](wk), rpe: '', done: false, rest: e.work[3] });
     return { name: e.name, note: e.note, sets };
   }) };
 }
@@ -521,7 +532,7 @@ function startTimer(ei, si) {
   const ex = S.form.exercises[ei], s = ex.sets[si];
   const n = ex.sets.slice(0, si + 1).filter(x => !x.warm).length;
   const dur = (s.rest || 90) * 1000;
-  S.timer = { ex: ex.name, what: s.warm ? 'разминка' : 'подход ' + n, dur, end: Date.now() + dur, paused: false, remain: 0, over: false };
+  S.timer = { ei, ex: ex.name, what: s.warm ? 'разминка' : 'подход ' + n, dur, end: Date.now() + dur, paused: false, remain: 0, over: false };
   announce('Отдых ' + fmtT(dur));
 }
 function stopTimer() { S.timer = null; }
@@ -616,7 +627,25 @@ function topHTML() {
       const done = !!fact(S.week, i);
       return `<button role="tab" data-act="day" data-i="${i}" data-fid="day${i}" aria-selected="${i === S.day}" aria-controls="feed" aria-label="${esc(d.name)}${done ? ', завершён' : ''}">${dayLabel(d)}${done ? '<span class="ok" aria-hidden="true">✓</span>' : ''}</button>`;
     }).join('')}</div>
-    ${syncHTML()}${bannerHTML()}`;
+    ${progHTML()}${syncHTML()}${bannerHTML()}`;
+}
+function progHTML() { // day progress: working sets, editable strength day only
+  const f = S.form;
+  if (S.phase === 'readonly' || !f || !f.exercises) return '';
+  const work = f.exercises.flatMap(e => e.sets.filter(s => !s.warm)), dn = work.filter(s => s.done).length;
+  if (!work.length) return '';
+  return `<div class="dprog" role="group" aria-label="Выполнено ${dn} из ${work.length} рабочих подходов"><div aria-hidden="true">Выполнено ${dn} из ${work.length} рабочих подходов</div><div class="pbar" aria-hidden="true"><i style="width:${dn / work.length * 100}%"></i></div></div>`;
+}
+function nextSet(t) { // first set without ✓: this exercise, then the following ones, then from the top
+  const xs = S.form && S.form.exercises; if (!xs || t.ei == null) return null;
+  for (let k = 0; k < xs.length; k++) {
+    const ei = (t.ei + k) % xs.length, ex = xs[ei], si = ex.sets.findIndex(s => !s.done);
+    if (si < 0) continue;
+    const s = ex.sets[si], n = ex.sets.slice(0, si + 1).filter(x => !x.warm).length;
+    const w = s.weight ? (isNum(s.weight) ? s.weight + ' кг' : s.weight) : '';
+    return { ex: ei === t.ei ? '' : ex.name, what: s.warm ? 'разминка' : 'подход ' + n, val: (s.reps || s.planReps) + (w ? '×' + w : ' повт') };
+  }
+  return null;
 }
 function noteHTML(key, note) {
   if (!note) return '';
@@ -649,13 +678,13 @@ function feedHTML() {
       return `<div class="set ${cls}" role="group" aria-label="${lbl}${s.done ? ', выполнен' : si === next ? ', следующий' : ''}">
         <button class="num" data-act="num" data-e="${ei}" data-s="${si}" data-fid="num${id}" aria-label="${lbl}, отдых ${s.rest} с. ${s.warm ? 'Сделать рабочим' : 'Сделать разминкой'}" ${lock}>${s.warm ? ic('flame') : `<b>${num}</b>`}<span class="rest">${s.rest}с</span></button>
         <div class="fld reps"><label class="fl" for="r${id}">Повт</label><input id="r${id}" data-f="reps" data-e="${ei}" data-s="${si}" data-fid="r${id}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="${lbl}: повторы, план ${esc(s.planReps)}" placeholder="${esc(s.planReps)}" value="${esc(s.reps)}" ${lock}></div>
-        <div class="fld wt ${isNum(s.weight) ? 'has-unit' : s.weight ? 'txt' : ''}"><label class="fl" for="w${id}">Вес</label><input id="w${id}" data-f="weight" data-e="${ei}" data-s="${si}" data-fid="w${id}" autocomplete="off" aria-label="${lbl}: вес${isNum(s.weight) ? ', кг' : ''}" placeholder="своё" value="${esc(s.weight)}" ${lock}>${isNum(s.weight) ? '<span class="unit" aria-hidden="true">кг</span>' : ''}</div>
+        <div class="fld wt ${isNum(s.weight) ? 'has-unit' : s.weight ? 'txt' : ''}${s.weight === s.planWeight ? ' plan' : ''}"><label class="fl" for="w${id}">Вес</label><input id="w${id}" data-f="weight" data-e="${ei}" data-s="${si}" data-fid="w${id}" autocomplete="off" aria-label="${lbl}: вес${isNum(s.weight) ? ', кг' : ''}" placeholder="своё" value="${esc(s.weight)}" ${lock}>${isNum(s.weight) ? '<span class="unit" aria-hidden="true">кг</span>' : ''}</div>
         ${rpeBtn(s.rpe, ei, si, lock, lbl + ': ')}
         <button class="chk" data-act="done" data-e="${ei}" data-s="${si}" data-fid="c${id}" aria-pressed="${s.done}" aria-label="${lbl} выполнен" ${lock}>${ic(s.done ? 'check' : 'circle')}</button>
       </div>`;
     }).join('');
     return `<section class="card" aria-labelledby="h${ei}">
-      <div class="card-h"><h2 id="h${ei}">${esc(ex.name)}</h2><span class="cnt ${all ? 'all' : ''}" aria-label="Выполнено ${dn} из ${work.length} рабочих">${all ? ic('check') : ''}${dn}/${work.length}</span></div>
+      <div class="card-h"><h2 id="h${ei}">${esc(ex.name)}</h2><span class="cnt ${all ? 'all' : ''}" aria-label="Выполнено ${dn} из ${work.length} рабочих">${all ? ic('check') : ''}${dn} из ${work.length}</span></div>
       ${noteHTML('e' + ei, ex.note)}
       <div class="cols" aria-hidden="true"><span></span><span>Повт</span><span>Вес</span><span>RPE</span><span></span></div>
       ${rows}
@@ -711,6 +740,7 @@ function renderDock() {
         : `<button class="dtime" id="t-time" data-act="dock-time" data-fid="t-time" aria-label="${t.paused ? 'Продолжить отдых' : 'Пауза'}, осталось ${fmtT(r)}">${t.paused ? ic('play') : ''}<span id="t-val">${fmtT(r)}</span></button>`}
       <div class="dmeta"><div class="dex">${esc(t.ex)} · ${esc(t.what)}</div><div class="dstate">${t.over ? 'Отдых окончен' : t.paused ? 'Пауза — нажми на время' : 'Отдых'}</div></div>
     </div>
+    ${(nx => nx ? `<div class="dnext">Дальше: <b>${esc([nx.ex, nx.what, nx.val].filter(Boolean).join(' · '))}</b></div>` : '')(nextSet(t))}
     <div class="drow2">${t.over
       ? `<button class="done-b" data-act="dock-skip" data-fid="t-done">Готово</button>`
       : `<button data-act="dock-m15" data-fid="t-m" aria-label="Минус 15 секунд">−15</button><button data-act="dock-p15" data-fid="t-p" aria-label="Плюс 15 секунд">+15</button><button class="skip" data-act="dock-skip" data-fid="t-skip">${ic('fwd')}Пропустить</button>`}</div>`;
