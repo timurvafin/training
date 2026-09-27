@@ -68,11 +68,10 @@ cd projects/training/app
 `index.html` в корне — **сгенерированный** артефакт сборки (в `.gitignore`); source — это `ui/src/`.
 Серверные `logic.gs`/`server.gs` тоже **генерируются** (из `logic.ts`/`server.ts`) и лежат в `.gitignore`.
 
-## Секрет записи (опционально)
+## Доступ
 
-Защита — настройка доступа веб-приложения «Только я». `SHARED_SECRET` в Свойствах скрипта ещё проверяется при
-записи, но сервер сам отдаёт его клиенту (`getPrefs`), поэтому реальной защиты не даёт; к удалению — `docs/adr/0003-drop-shared-secret.md`.
-Деплой с доступом «Все» — небезопасен.
+Защита — только настройка доступа веб-приложения «Только я» (`access: MYSELF`). Секрета записи нет
+(`docs/adr/0003-drop-shared-secret.md`). Деплой с доступом «Все» — небезопасен: писать сможет кто угодно.
 
 ## Использование
 
@@ -114,7 +113,7 @@ npm test          # vitest run (src/lib/*.test.ts, tests/*.test.ts)
 
 Покрывают `store` через фасад (`loadPlan`/`touch`/`syncNow` online+offline/guard смены дня-недели/`startNew`/
 `syncStatus`/сбой localStorage), `state` (`buildState`/`buildPayload`, фильтр по неделе, rest-дефолты) и
-`saveRowsIdempotent` с моками Apps Script-глобалов (forbidden/busy/no_sheet/duplicate/success). Стор разнесён
+`saveRowsIdempotent` с моками Apps Script-глобалов (busy/no_sheet/duplicate/success). Стор разнесён
 на доменные модули `ui/src/lib/store/` (`appState`/`loading`/`restTimer`/`session`/`plan`/`sync`) за фасадом
 `store.svelte.ts` — компоненты импортируют только фасад.
 

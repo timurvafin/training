@@ -48,7 +48,7 @@ describe('touch', () => {
     app.session!.synced = false
     app.showRetry = true
     // эмулируем замороженный payload неудачной попытки финиша
-    app.session!.payload = { session_id: 'x', sets: [], shared_secret: '' }
+    app.session!.payload = { session_id: 'x', sets: [] }
     vi.useFakeTimers() // touch() планирует debounce-запись (350мс) — контролируем, не оставляя висящий таймер
     store.touch()
     vi.runOnlyPendingTimers() // флашим отложенную запись синхронно

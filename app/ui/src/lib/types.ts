@@ -20,9 +20,8 @@ export type {
 
 import type { SessionPayload, CardioPayload } from '../../../logic.ts'
 
-// Замороженный payload к отправке — фактически всегда несёт shared_secret (logic-типы его не описывают,
-// поэтому buildPayload() возвращает именно этот тип, без cast'ов в коде и тестах).
-export type FrozenPayload = (SessionPayload | CardioPayload) & { shared_secret: string }
+// Замороженный payload к отправке (buildPayload()).
+export type FrozenPayload = SessionPayload | CardioPayload
 
 // ——— Сессия (STATE), строится buildState() в state.js ———
 

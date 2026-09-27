@@ -1,4 +1,4 @@
-// Серверный персист настроек выбора (план/неделя/день/звук) + секрет записи.
+// Серверный персист настроек выбора (план/неделя/день/звук).
 // Единственный источник правды — серверный PropertiesService (через bootstrap/setPrefs).
 // localStorage НЕ используем (ломается в third-party iframe Apps Script на Safari/iOS).
 // Геттеры СИНХРОННЫЕ (читают in-memory cache, заполняется applyPrefs из bootstrap) — сигнатуры как раньше.
@@ -15,15 +15,12 @@ export function applyPrefs(p: Prefs | null | undefined): void {
   if (src.last_week != null) cache.last_week = src.last_week
   if (src.last_day != null) cache.last_day = src.last_day
   if (src.muted != null) cache.muted = !!src.muted
-  // Секрет приходит с сервера (SHARED_SECRET) — клиент его только кэширует, на сервер не пишет.
-  if (src.secret != null) cache.secret = src.secret
 }
 
 // ——— Синхронные геттеры (только cache) ———
 export function getPlanName(): string { return cache.plan_name ?? '' }
 export function getLastWeek(): string { return cache.last_week ?? '' }
 export function getLastDay(): string { return cache.last_day ?? '' }
-export function getSecret(): string { return cache.secret ?? '' }
 export function getMuted(): boolean { return cache.muted ?? false }
 
 // ——— Сеттеры: cache + немедленный push на сервер (редкие действия, без debounce) ———
@@ -31,7 +28,6 @@ export function setPlanName(v: string): boolean { cache.plan_name = v ?? ''; pus
 export function setLastWeek(v: string): boolean { cache.last_week = v ?? ''; pushPrefs(); return true }
 export function setLastDay(v: string): boolean { cache.last_day = v ?? ''; pushPrefs(); return true }
 export function setMuted(v: boolean): boolean { cache.muted = !!v; pushPrefs(); return true }
-// Секрет записи (getSecret) приходит с сервера (SHARED_SECRET) через applyPrefs — клиент его НЕ задаёт.
 
 // ——— Отправка полного снимка на сервер (last-write-wins). Сериализуем, чтобы не было гонок. ———
 let pushing = false

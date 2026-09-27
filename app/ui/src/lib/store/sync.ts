@@ -2,7 +2,6 @@
 // слушатели и derived-статус для SyncLine. Настройки (план/неделя) — в settings.ts (чтобы syncNow
 // не зависел от plan/session). Зависит от persist (save/flushSave), restTimer, state, api.
 import { app, setStatus } from './appState.svelte.js'
-import * as storage from '../storage.js'
 import * as api from '../api.js'
 import { buildPayload } from '../state.js'
 import { save, flushSave } from './persist.svelte.js'
@@ -16,9 +15,8 @@ export async function syncNow(): Promise<void> {
   if (!s) return
   if (s.synced) { setStatus('s-ok', 'Уже отправлено ✓'); app.showRetry = false; return }
   if (s._submitting) return
-  const base = s.payload || buildPayload(s, storage.getSecret())
-  if (!base) { setStatus('s-err', 'Нет заполненных подходов'); return }
-  const payload = { ...base, shared_secret: storage.getSecret() } // свежий секрет
+  const payload = s.payload || buildPayload(s)
+  if (!payload) { setStatus('s-err', 'Нет заполненных подходов'); return }
   s.payload = payload
   s._submitting = true
   save()

@@ -96,12 +96,12 @@ export function buildStateFromProgress(day: PlanDay, week: string, planNm: strin
 }
 
 // Заморозить снимок для отправки. Кардио → лист «Кардио», иначе → «Сессии».
-// Возвращает FrozenPayload (несёт shared_secret). feel сериализуем в строку (в сессии — число из FinishSheet).
-export function buildPayload(state: Session, secret: string): FrozenPayload | null {
+// Возвращает FrozenPayload. feel сериализуем в строку (в сессии — число из FinishSheet).
+export function buildPayload(state: Session): FrozenPayload | null {
   if (state.cardio) {
     if (!state.duration) return null
     return {
-      shared_secret: secret || '', session_id: state.session_id,
+      session_id: state.session_id,
       plan: state.plan, week: state.week, date: state.date || todayLocal(), day: state.day_name,
       type: state.type, duration: state.duration, hr: state.hr || '', rpe: state.rpe || '', note: '',
     }
@@ -109,7 +109,7 @@ export function buildPayload(state: Session, secret: string): FrozenPayload | nu
   const sets = collectSets(state.exercises)
   if (!sets.length) return null
   return {
-    shared_secret: secret || '', session_id: state.session_id,
+    session_id: state.session_id,
     plan: state.plan, week: state.week, date: state.date || todayLocal(),
     day: state.day_name, status: state.status, feel: state.feel == null ? '' : String(state.feel), sets,
   }

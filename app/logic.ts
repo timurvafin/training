@@ -27,13 +27,11 @@ export type ValidationResult = { ok: true } | ValidationError
 export type SaveResult = { ok: true; written: number; duplicate?: boolean } | ValidationError
 
 // Серверные настройки выбора (план/неделя/день/звук) — переживают перезапуск (localStorage ломается в iframe на iOS).
-// `secret` — серверный SHARED_SECRET, отдаётся клиенту для payload (на сервере хранится отдельно, через setPrefs не пишется).
 export interface Prefs {
   plan_name?: string
   last_week?: string
   last_day?: string
   muted?: boolean
-  secret?: string
 }
 
 // Факт по выполненному дню (read-only просмотр) — derive из «Сессии»/«Кардио».
@@ -432,8 +430,8 @@ export function parseCardioProgress(values: unknown[][], planName: string, week:
   return out
 }
 
-// Whitelist + лимиты длины для блоба PREFS. Клиент шлёт полный снимок — берём только известные ключи,
-// `secret` НЕ включаем (серверный SHARED_SECRET, через setPrefs не перезаписывается). Возврат — чистый объект для перезаписи.
+// Whitelist + лимиты длины для блоба PREFS. Клиент шлёт полный снимок — берём только известные ключи.
+// Возврат — чистый объект для перезаписи.
 export function sanitizePrefs(full: Prefs | null | undefined): Prefs {
   const src = full && typeof full === 'object' ? full : {}
   const out: Prefs = {}

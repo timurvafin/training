@@ -110,7 +110,7 @@ export function finish(): void {
     if (!s.duration) { setStatus('s-err', 'Укажи длительность'); return }
     if (!confirm('Завершить кардио «' + s.day_name + '» (' + s.week + ')?\n\nПосле отправки запись закрывается.')) return
     clearTimer() // тренировка завершается — таймер больше не нужен
-    s.payload = buildPayload(s, storage.getSecret())
+    s.payload = buildPayload(s)
     s.finalizing = true
     save()
     syncNow()
@@ -126,7 +126,7 @@ export function confirmFinish(feel: number): void {
   app.showFinish = false
   clearTimer() // тренировка завершается — таймер больше не нужен
   // фиксируем (замораживаем) payload и блокируем UI на время финализации
-  s.payload = buildPayload(s, storage.getSecret())
+  s.payload = buildPayload(s)
   s.finalizing = true
   save()
   syncNow()

@@ -7,7 +7,7 @@
 
 ## Таблица
 
-- **spreadsheet_id**, **URL веб-приложения**, **SHARED_SECRET** — в `PRIVATE.md` (не в репо).
+- **spreadsheet_id**, **URL веб-приложения** — в `PRIVATE.md` (не в репо).
 - Вкладка «Активная» — **legacy** (исходная история), новым флоу не используется.
 - «План» (широкая, недели по горизонтали, по подходам) и «Сессии» (факт по подходам).
 
@@ -95,7 +95,7 @@ Append-only. Одна строка = один подход (включая ра�
 
 ```json
 {
-  "shared_secret": "", "session_id": "uuid",
+  "session_id": "uuid",
   "plan": "fullbody", "week": "Неделя 16 (план)", "date": "2026-06-04", "day": "День 1",
   "status": "completed",
   "sets": [
@@ -108,14 +108,14 @@ Append-only. Одна строка = один подход (включая ра�
 ### Состояние и старт
 
 - `bootstrap(planName?)` → `{ plans, prefs, plan, progress }` — один запрос на старте. План: `planName` → `prefs.plan_name` → первый. Неделя для `progress`: `prefs.last_week`, если есть в плане, иначе последняя.
-- `getPrefs()` → `{ plan_name?, last_week?, last_day?, muted?, secret }` — блоб `PREFS` из ScriptProperties + `SHARED_SECRET`.
-- `setPrefs(full)` → `{ ok: true }` — перезапись `PREFS` целиком (last-write-wins), секрет не пишет. Single-user.
+- `getPrefs()` → `{ plan_name?, last_week?, last_day?, muted? }` — блоб `PREFS` из ScriptProperties.
+- `setPrefs(full)` → `{ ok: true }` — перезапись `PREFS` целиком (last-write-wins). Single-user.
 - `getProgress(plan, week)` → `{ [day]: … }` — факт выполненных дней недели из «Сессии» и «Кардио» (последняя сессия дня по `saved_at`). Читает листы целиком.
 
 ### Ответ `saveSession`
 
 - Успех `{ "ok": true, "written": N }` · Повтор `{ "ok": true, "written": 0, "duplicate": true }` · Отказ `{ "ok": false, "code": "...", "error": "..." }`
-  (коды: `forbidden`, `bad_payload`, `no_session_id`, `too_long`, `no_sets`, `too_big`, `bad_set`, `bad_reps`, `bad_weight`, `bad_rpe`, `bad_status`, `bad_feel`, `busy`, `no_sheet`, `exception`)
+  (коды: `bad_payload`, `no_session_id`, `too_long`, `no_sets`, `too_big`, `bad_set`, `bad_reps`, `bad_weight`, `bad_rpe`, `bad_status`, `bad_feel`, `busy`, `no_sheet`, `exception`)
 
 ## Кардио (отдельный лист «Кардио»)
 
@@ -130,10 +130,10 @@ Append-only. Одна строка = один подход (включая ра�
 
 ### `saveCardio(payload)` ← объект
 ```json
-{ "shared_secret": "", "session_id": "uuid", "plan": "Восстановление", "week": "Неделя 1",
+{ "session_id": "uuid", "plan": "Восстановление", "week": "Неделя 1",
   "date": "2026-06-05", "day": "Кардио 1", "type": "Эллипс", "duration": "40", "hr": "128", "rpe": "5", "note": "" }
 ```
-Ответ — как у `saveSession`. Коды: `forbidden`, `bad_payload`, `no_session_id`, `no_duration`, `bad_duration`, `bad_hr`, `bad_rpe`, `busy`, `no_sheet`, `exception`. Идемпотентность — по `session_id` в колонке A «Кардио».
+Ответ — как у `saveSession`. Коды: `bad_payload`, `no_session_id`, `no_duration`, `bad_duration`, `bad_hr`, `bad_rpe`, `busy`, `no_sheet`, `exception`. Идемпотентность — по `session_id` в колонке A «Кардио».
 
 ## Поведение приложения
 
@@ -149,4 +149,4 @@ Append-only. Одна строка = один подход (включая ра�
 ## Идемпотентность и безопасность
 
 - `saveSession` перед записью проверяет `session_id` в колонке A «Сессии» → повтор не дублирует.
-- Доступ web app «Только я» (Workspace блокирует анонимный); опц. `SHARED_SECRET` (Script Properties; клиент получает его через `getPrefs`, поля в ⚙ нет — поэтому защиты не даёт, к удалению — ADR-0003). Текстовые ячейки экранируются от формул-инъекции.
+- Доступ ограничивает только деплой web app «Только я» (`access: MYSELF`, Google-логин; анонимный закрыт). Секрета записи нет (ADR-0003); деплой «Все» — небезопасен. Текстовые ячейки экранируются от формул-инъекции.

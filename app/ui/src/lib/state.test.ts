@@ -112,15 +112,14 @@ describe('buildState — кардио', () => {
 describe('buildPayload', () => {
   it('силовая без заполненных подходов → null', () => {
     const s = buildState(strengthDay, W1, 'fullbody')
-    expect(buildPayload(s, 'secret')).toBeNull()
+    expect(buildPayload(s)).toBeNull()
   })
 
-  it('силовая с отмеченным подходом → payload с sets и секретом', () => {
+  it('силовая с отмеченным подходом → payload с sets', () => {
     const s = buildState(strengthDay, W1, 'fullbody')
     s.exercises[0].sets[0].done = true
-    const p = buildPayload(s, 'secret') as (SessionPayload & { shared_secret: string }) | null
+    const p = buildPayload(s) as SessionPayload | null
     expect(p).not.toBeNull()
-    expect(p!.shared_secret).toBe('secret')
     expect(p!.session_id).toBe(s.session_id)
     expect(p!.sets.length).toBeGreaterThanOrEqual(1)
     expect(p!.sets[0].name).toBe('Жим ногами')
@@ -128,8 +127,8 @@ describe('buildPayload', () => {
 
   it('кардио с длительностью → payload, без — null', () => {
     const s = asCardio(buildState(cardioDay, W1, 'fullbody'))
-    expect(buildPayload(s, 'secret')).not.toBeNull()
+    expect(buildPayload(s)).not.toBeNull()
     s.duration = ''
-    expect(buildPayload(s, 'secret')).toBeNull()
+    expect(buildPayload(s)).toBeNull()
   })
 })

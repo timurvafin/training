@@ -53,17 +53,16 @@ function getPlan(planName?: string): Plan {
 // (глобальные на скрипт) корректны как пер-пользовательское хранилище. Multi-user НЕ поддерживается.
 const PREFS_PROP = 'PREFS'
 
-/** Прочитать prefs: блоб PREFS (план/неделя/день/звук) + серверный SHARED_SECRET (отдаём клиенту для payload — localStorage ломается в iframe на iOS). */
+/** Прочитать prefs: блоб PREFS (план/неделя/день/звук) — localStorage ломается в iframe на iOS. */
 // `export` — для unit-тестов; gen-gs.mjs срезает его при генерации server.gs.
 export function getPrefs(): Prefs {
   const props = PropertiesService.getScriptProperties()
   let stored: Prefs = {}
   try { stored = JSON.parse(props.getProperty(PREFS_PROP) || '{}') } catch (e) { stored = {} }
-  const secret = props.getProperty('SHARED_SECRET') || ''
-  return { ...sanitizePrefs(stored), secret: secret }
+  return sanitizePrefs(stored)
 }
 
-/** Перезаписать prefs целиком (клиент шлёт полный снимок) — last-write-wins, без read-modify-write → без гонок. Секрет (SHARED_SECRET) не трогаем. */
+/** Перезаписать prefs целиком (клиент шлёт полный снимок) — last-write-wins, без read-modify-write → без гонок. */
 export function setPrefs(full: Prefs): { ok: true } {
   PropertiesService.getScriptProperties().setProperty(PREFS_PROP, JSON.stringify(sanitizePrefs(full)))
   return { ok: true }
@@ -99,31 +98,25 @@ export function bootstrap(planName?: string): BootstrapResult {
 
 /**
  * Общий идемпотентный append в append-only лист.
- * Порядок: секрет (до lock) → валидация (до lock) → lock → проверка session_id → запись.
+ * Порядок: валидация (до lock) → lock → проверка session_id → запись.
  * buildRowsFn(payload, nowIso) → массив строк (для кардио — одна строка в массиве).
  */
-function saveRowsIdempotent<P extends { session_id?: string; shared_secret?: string }>(
+function saveRowsIdempotent<P extends { session_id?: string }>(
   sheetName: string, colCount: number, payload: P,
   validateFn: (p: P) => ValidationResult, buildRowsFn: (p: P, now: string) => SheetRow[],
 ): SaveResult {
-  // 1. Секрет (до lock — мусорные запросы не сериализуют запись)
-  const expected = PropertiesService.getScriptProperties().getProperty('SHARED_SECRET')
-  if (expected && (!payload || payload.shared_secret !== expected)) {
-    return { ok: false, code: 'forbidden', error: 'Неверный секрет' }
-  }
-
-  // 2. Валидация (до lock)
+  // 1. Валидация (до lock — мусорные запросы не сериализуют запись)
   const v = validateFn(payload)
   if (!v.ok) return v
 
-  // 3. Lock только вокруг чтения/записи листа
+  // 2. Lock только вокруг чтения/записи листа
   const lock = LockService.getScriptLock()
   if (!lock.tryLock(30000)) return { ok: false, code: 'busy', error: 'Сервер занят, повтори через ↻' }
   try {
     const sheet = SpreadsheetApp.getActive().getSheetByName(sheetName)
     if (!sheet) return { ok: false, code: 'no_sheet', error: 'Вкладка «' + sheetName + '» не найдена' }
 
-    // 4. Идемпотентность — session_id уже записан в колонке A?
+    // 3. Идемпотентность — session_id уже записан в колонке A?
     //    Серверный TextFinder вместо чтения всей колонки A (O(1) на стороне Sheets, не O(n) в JS).
     const lastRow = sheet.getLastRow()
     if (lastRow >= 2) {
@@ -134,7 +127,7 @@ function saveRowsIdempotent<P extends { session_id?: string; shared_secret?: str
       if (found) return { ok: true, written: 0, duplicate: true }
     }
 
-    // 5. Append
+    // 4. Append
     const rows = buildRowsFn(payload, new Date().toISOString())
     sheet.getRange(lastRow + 1, 1, rows.length, colCount).setValues(rows)
     return { ok: true, written: rows.length }
