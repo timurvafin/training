@@ -20,3 +20,4 @@ playwright-report/
 /app/index.html
 /app/logic.gs
 /app/server.gs
+.playwright-mcp/
