@@ -117,7 +117,7 @@ Append-only. Одна строка = один подход (включая ра�
 
 ### Состояние и старт
 
-- `bootstrap(planName?)` → `{ plans, prefs, plan, progress }` — один запрос на старте. План: `planName` → `prefs.plan_name` → первый. Неделя для `progress`: `prefs.last_week`, если есть в плане, иначе последняя.
+- `bootstrap(planName?)` → `{ plans, prefs, plan, progress }` — один запрос на старте. Нет вкладок «План: …» → `{ plans: [], plan: null, progress: {} }` (не исключение). План: `planName` → `prefs.plan_name` → первый. Неделя для `progress`: `prefs.last_week`, если есть в плане, иначе последняя.
 - `getPrefs()` → `{ plan_name?, last_week?, last_day?, muted? }` — блоб `PREFS` из ScriptProperties.
 - `setPrefs(full)` → `{ ok: true }` — перезапись `PREFS` целиком (last-write-wins). Single-user.
 - `getProgress(plan, week)` → `{ [day]: … }` — факт выполненных дней недели из «Сессии» и «Кардио» (последняя сессия дня по `saved_at`). Читает листы целиком. Подход в `sets[]`: `{ exercise, exercise_id, set_index, is_warmup, reps, weight, rpe, note }` (`exercise_id` — из 16-й колонки, `''` у старых строк).

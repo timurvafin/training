@@ -23,6 +23,7 @@ export async function loadPlan(): Promise<void> {
       app.plans = boot.plans || []
       applyPrefs(boot.prefs) // заполнить prefs-cache ДО initAfterPlan (неделя/день восстанавливаются из него)
       app.muted = storage.getMuted()
+      if (!boot.plan) throw new Error("Нет вкладок «План: …»")
       app.plan = boot.plan
       applyProgress(boot.progress) // факт выполненных дней (для read-only)
       if (storage.getPlanName() !== (boot.plan.plan ?? '')) storage.setPlanName(boot.plan.plan ?? '')

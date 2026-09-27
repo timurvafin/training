@@ -125,12 +125,15 @@ export function getProgress(planName: string, week: string): ProgressMap {
 /** Единый стартовый вызов: планы + prefs + план + progress за один round-trip. Приоритет плана: явный planName побеждает prefs. */
 export function bootstrap(planName?: string): BootstrapResult {
   const prefs = getPrefs()
+  const plans = listPlans()
+  // No «План: …» tabs yet — let the client show its «no plan» screen instead of an exception.
+  if (!plans.length) return { plans: [], prefs: prefs, plan: null, progress: {} }
   const plan = getPlan(planName || prefs.plan_name)
   const weeks = plan.weeks || []
   // Неделя для progress — сохранённая (если валидна), иначе дефолт (последняя) — как initAfterPlan на клиенте.
   const week = prefs.last_week && weeks.indexOf(prefs.last_week) >= 0 ? prefs.last_week : weeks[weeks.length - 1] || ''
   const progress = getProgress(plan.plan || '', week)
-  return { plans: listPlans(), prefs: prefs, plan: plan, progress: progress }
+  return { plans: plans, prefs: prefs, plan: plan, progress: progress }
 }
 
 /**

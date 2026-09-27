@@ -65,7 +65,7 @@ export type ProgressMap = Record<string, ProgressDay>
 export interface BootstrapResult {
   plans: string[]
   prefs: Prefs
-  plan: Plan
+  plan: Plan | null // null when the spreadsheet has no «План: …» tabs
   progress?: ProgressMap | null
 }
 
