@@ -24,7 +24,7 @@ Claude пишет план (вкладка «План: …») ──► прил
 | `app/` | Приложение (HTML + Apps Script `Code.gs`/`logic.gs`), тесты, `DATA-CONTRACT.md`, инструкция деплоя `README.md` |
 | `.claude/skills/` | `setup` (первичная настройка), `new-plan` (создать программу), `plan-next-week` (прогрессия) |
 | `PRIVATE.md` | Профиль, `spreadsheet_id`, URL приложения (в `.gitignore`) |
-| `CLAUDE.md` | Правила тренировок и форматов для ассистента |
+| `AGENTS.md` | Правила тренировок и форматов для ассистента |
 
 ## Быстрый старт
 
