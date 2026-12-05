@@ -11,6 +11,7 @@ import 'package:training_tracker/data/auth.dart';
 import 'package:training_tracker/data/local_store.dart';
 import 'package:training_tracker/ui/day_screen.dart';
 import 'package:training_tracker/ui/theme.dart';
+import 'package:training_tracker/ui/widgets/rest_dock.dart';
 import 'package:training_tracker/ui/widgets/set_row.dart';
 
 import '../domain/fixtures.dart';
@@ -81,11 +82,18 @@ Future<void> _settle(WidgetTester tester) => tester.pumpAndSettle(const Duration
 
 /// Scrolls the feed until [f] is built and on screen (the list is lazy).
 Future<void> _reveal(WidgetTester tester, Finder f) async {
-  await tester.dragUntilVisible(f, find.byType(ListView), const Offset(0, -200));
+  await tester.dragUntilVisible(f, find.byType(CustomScrollView), const Offset(0, -200));
   await tester.pump();
 }
 
 final _finish = find.text('Завершить тренировку');
+final _menu = find.bySemanticsLabel(RegExp(r'Сменить день или неделю$'));
+
+/// Opens (or closes) the week · day title menu.
+Future<void> _toggleMenu(WidgetTester tester) async {
+  await tester.tap(_menu);
+  await _settle(tester);
+}
 const _hint = 'Отметь ✓ или введи повторы хотя бы в одном подходе';
 
 Press _pressOf(WidgetTester tester, Finder f) =>
@@ -125,14 +133,17 @@ Map<String, dynamic> _longPlan() {
 }
 
 void main() {
-  testWidgets('renders the day: header, segments, cards, keyboards, disabled finish', (tester) async {
+  testWidgets('renders the day: header, title menu, cards, keyboards, disabled finish', (tester) async {
     final c = await _controller();
     await _pump(tester, c);
 
-    expect(find.text('fullbody'), findsOneWidget);
-    expect(find.textContaining('Неделя 1', findRichText: true), findsOneWidget);
-    expect(find.text('1', findRichText: true), findsWidgets);
-    expect(find.text('Кардио 1', findRichText: true), findsOneWidget);
+    expect(find.text('fullbody · 0 из 3 подходов'), findsOneWidget);
+    expect(find.bySemanticsLabel('Неделя 1, День 1. Сменить день или неделю'), findsOneWidget);
+    // R-SEL-1: days, then weeks, in one menu.
+    await _toggleMenu(tester);
+    expect(find.text('Кардио 1'), findsOneWidget);
+    expect(find.text('Неделя 2'), findsOneWidget);
+    await _toggleMenu(tester);
     expect(find.text('Рычажная тяга'), findsOneWidget);
     expect(find.text('Планка'), findsOneWidget);
     expect(find.text('0 из 2'), findsOneWidget);
@@ -232,7 +243,7 @@ void main() {
     expect(_pressOf(tester, _finish).onTap, isNotNull);
   });
 
-  testWidgets('read-only day: banner with «Начать заново», ✓ on the segment, no fields', (tester) async {
+  testWidgets('read-only day: banner with «Начать заново», ✓ in the menu, no fields', (tester) async {
     final c = await _controller(progress: {
       'День 1': {
         'session_id': 's1',
@@ -247,7 +258,9 @@ void main() {
     expect(c.readonly, isNotNull);
     expect(find.text('Завершена 26.09 · самочувствие 7'), findsOneWidget);
     expect(find.text('Начать заново'), findsOneWidget);
-    expect(find.text('1 ✓', findRichText: true), findsOneWidget);
+    await _toggleMenu(tester);
+    expect(find.bySemanticsLabel('День 1, завершён'), findsOneWidget);
+    await _toggleMenu(tester);
     expect(find.byType(CupertinoTextField), findsNothing);
     expect(find.text('1 рабочий'), findsOneWidget);
     expect(_finish, findsNothing);
@@ -261,8 +274,10 @@ void main() {
   testWidgets('empty day shows «Подходов нет» with a disabled finish', (tester) async {
     final c = await _controller(plan: _longPlan());
     await _pump(tester, c);
+    await _toggleMenu(tester);
     await tester.tap(find.bySemanticsLabel('День 2'));
     await _settle(tester);
+    expect(find.bySemanticsLabel('Неделя 1, День 2. Сменить день или неделю'), findsOneWidget);
     expect(find.text('Подходов нет'), findsOneWidget);
     expect(_pressOf(tester, _finish).onTap, isNull);
   });
@@ -311,17 +326,22 @@ void main() {
       await _settle(tester);
     });
 
-    testWidgets('done row has no tint, next row keeps the tint; chip, day progress and «Дальше»', (tester) async {
+    testWidgets('one tinted next row per screen; chip, day progress and «Дальше»', (tester) async {
       final c = await _controller();
       await _pump(tester, c);
-      expect(find.text('Выполнено 0 из 3 рабочих подходов'), findsOneWidget);
-      expect(rowDeco(tester, 'Разминка, следующий').color!.toARGB32(), AppColors.focusNext.color.toARGB32());
+      expect(find.text('fullbody · 0 из 3 подходов'), findsOneWidget);
+      // R-SET-1: the first working set without ✓ of the day; the warm-up and Планка are not tinted.
+      final next = find.bySemanticsLabel(RegExp(r', следующий$'));
+      expect(next, findsOneWidget);
+      expect(rowDeco(tester, 'Подход 1, следующий').color!.toARGB32(), AppColors.focusNext.color.toARGB32());
 
       await tester.tap(find.bySemanticsLabel('Подход 1 выполнен').first);
       await _settle(tester);
       expect(rowDeco(tester, 'Подход 1, выполнен').color, isNull);
+      expect(find.bySemanticsLabel('Подход 2, следующий'), findsOneWidget);
+      expect(next, findsOneWidget);
       expect(find.text('1 из 2'), findsOneWidget);
-      expect(find.text('Выполнено 1 из 3 рабочих подходов'), findsOneWidget);
+      expect(find.text('fullbody · 1 из 3 подходов'), findsOneWidget);
       // Next pending set: the warm-up of the same exercise, so no exercise name.
       expect(find.text('Дальше: разминка · 10×11 кг', findRichText: true), findsOneWidget);
 
@@ -338,25 +358,20 @@ void main() {
       await _settle(tester);
     });
 
-    testWidgets('selected day segment is a thumb, not accent', (tester) async {
+    testWidgets('top is clear over the feed start and gets the blurred bar once scrolled', (tester) async {
       final c = await _controller();
       await _pump(tester, c);
-      final seg = find.ancestor(of: find.text('1', findRichText: true), matching: find.byType(AnimatedContainer)).first;
-      final deco = tester.widget<AnimatedContainer>(seg).decoration! as ShapeDecoration;
-      expect(deco.color!.toARGB32(), 0xFFFFFFFF);
-      expect(deco.shadows, isNotEmpty);
+      expect(tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled, isFalse);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
       await _settle(tester);
+      expect(tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled, isTrue);
     });
 
-    testWidgets('dark: thumb #636366 without shadow, ✓ chip on doneBackground', (tester) async {
+    testWidgets('dark: ✓ chip on doneBackground', (tester) async {
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       final c = await _controller();
       await _pump(tester, c);
-      final seg = find.ancestor(of: find.text('1', findRichText: true), matching: find.byType(AnimatedContainer)).first;
-      final deco = tester.widget<AnimatedContainer>(seg).decoration! as ShapeDecoration;
-      expect(deco.color!.toARGB32(), 0xFF636366);
-      expect(deco.shadows, isNull);
 
       c.toggleDone(1, 0); // Планка: its only working set
       c.timerDismiss();
@@ -365,6 +380,40 @@ void main() {
       final chipDeco = tester.widget<Container>(chip).decoration! as ShapeDecoration;
       expect(chipDeco.color!.toARGB32(), 0xFF0F2A16);
     });
+  });
+
+  testWidgets('keyboard up: bar «↑ ↓ Готово» moves between fields, the dock is one line', (tester) async {
+    final c = await _controller();
+    await _pump(tester, c);
+    await tester.tap(find.bySemanticsLabel('Подход 1 выполнен').first);
+    await _settle(tester);
+    expect(find.text('−15'), findsOneWidget);
+
+    await tester.tap(find.byType(CupertinoTextField).at(2)); // reps of «Подход 1»
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+    await _settle(tester);
+    final focused = find.byType(EditableText).at(2);
+    expect(tester.widget<EditableText>(focused).focusNode.hasFocus, isTrue);
+    expect(find.text('Пропустить'), findsOneWidget);
+    expect(find.text('−15'), findsNothing);
+    expect(tester.getSize(find.byType(RestDock)).height, lessThan(AppTouch.dock + 16)); // one line
+
+    await tester.tap(find.bySemanticsLabel('Следующее поле'));
+    await _settle(tester);
+    expect(tester.widget<EditableText>(find.byType(EditableText).at(3)).focusNode.hasFocus, isTrue); // weight
+
+    await tester.tap(find.bySemanticsLabel('Предыдущее поле'));
+    await _settle(tester);
+    expect(tester.widget<EditableText>(focused).focusNode.hasFocus, isTrue);
+
+    await tester.tap(find.text('Готово'));
+    tester.view.resetViewInsets();
+    await _settle(tester);
+    expect(tester.widget<EditableText>(focused).focusNode.hasFocus, isFalse);
+    expect(find.text('Готово'), findsNothing);
+    expect(find.text('−15'), findsOneWidget);
+    c.timerDismiss();
+    await _settle(tester);
   });
 
   for (final width in [375.0, 393.0]) {
@@ -384,7 +433,7 @@ void main() {
 
         // Walk the whole feed so every card is laid out.
         for (var i = 0; i < 12; i++) {
-          await tester.drag(find.byType(ListView), const Offset(0, -300));
+          await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
           await tester.pump();
           expect(tester.takeException(), isNull);
         }

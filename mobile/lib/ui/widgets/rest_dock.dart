@@ -1,4 +1,5 @@
 // O-TIMER: rest dock (R-TMR-1…5, R-TMR-9). Dynamic Type is capped at 1.6× (tokens §2).
+// [RestDock.compact] — one line (time + «Пропустить»/«Готово») while the keyboard is up.
 
 import 'package:flutter/cupertino.dart';
 
@@ -34,8 +35,9 @@ String? nextLine(AppController c) {
 }
 
 class RestDock extends StatelessWidget {
-  const RestDock({super.key, required this.controller});
+  const RestDock({super.key, required this.controller, this.compact = false});
   final AppController controller;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +139,7 @@ class RestDock extends StatelessWidget {
             minSize: const Size(AppTouch.dock, AppTouch.dock),
             child: timeBox,
           );
+    if (compact) return _compact(context, c, left, timeColor, button);
     final meta = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('${t.exercise}$what',
           style: AppText.subheadline.copyWith(fontWeight: FontWeight.w600, color: col(context, AppColors.label))),
@@ -209,6 +212,59 @@ class RestDock extends StatelessWidget {
             const SizedBox(height: AppSpace.s2),
             buttons,
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Keyboard up: time (tap — pause) and «Пропустить», or «Готово» in over-rest. A text-field tap region,
+  /// so its buttons do not close the keyboard.
+  Widget _compact(
+    BuildContext context,
+    AppController c,
+    Duration left,
+    Color timeColor,
+    Widget Function(String, VoidCallback, {IconData? icon, String? label, bool filled}) button,
+  ) {
+    final over = c.overrest;
+    final paused = c.timer!.paused;
+    final time = Row(mainAxisSize: MainAxisSize.min, children: [
+      if (paused) ...[Icon(CupertinoIcons.play_fill, size: AppTouch.iconSm, color: timeColor), const SizedBox(width: AppSpace.s1)],
+      Text(timerText(left), style: AppText.numeric(AppText.title2).copyWith(color: timeColor, fontWeight: FontWeight.w600)),
+    ]);
+    return TextFieldTapRegion(
+      child: Semantics(
+        container: true,
+        label: 'Таймер отдыха',
+        explicitChildNodes: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4, vertical: AppSpace.s1),
+          decoration: BoxDecoration(
+            color: col(context, AppColors.bar),
+            border: Border(top: BorderSide(color: col(context, AppColors.separator), width: 0.5)),
+          ),
+          // A Column: the buttons' Containers would otherwise stretch to the dock's max height.
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  heightFactor: 1,
+                  child: over
+                      ? Semantics(liveRegion: true, label: 'Переотдых ${timerText(left)}', excludeSemantics: true, child: time)
+                      : Press(
+                          onTap: c.timerTogglePause,
+                          label: '${paused ? 'Продолжить отдых' : 'Пауза'}, осталось ${timerText(left)}',
+                          child: Align(alignment: Alignment.centerLeft, widthFactor: 1, heightFactor: 1, child: time),
+                        ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.s3),
+              over
+                  ? button('Готово', c.timerDismiss, filled: true)
+                  : button('Пропустить', c.timerDismiss, icon: CupertinoIcons.forward_end_fill),
+            ]),
+          ]),
         ),
       ),
     );

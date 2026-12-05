@@ -46,7 +46,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
       ),
       child: LayoutBuilder(builder: (context, box) {
         final wrapped = needsWrap(context, box.maxWidth, ex.sets, editable: !ro);
-        final next = ro ? null : ex.firstPending;
+        final focus = widget.controller.focusSet;
+        final next = ro || focus == null || focus.ei != widget.ei ? null : focus.si;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

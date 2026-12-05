@@ -21,7 +21,7 @@ void main() {
     tester.view.physicalSize = const Size(402 * 3, 874 * 3);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(CupertinoApp(theme: appTheme, home: DayScreen(c)));
-    await tester.dragUntilVisible(find.text('Завершить тренировку'), find.byType(ListView), const Offset(0, -300));
+    await tester.dragUntilVisible(find.text('Завершить тренировку'), find.byType(CustomScrollView), const Offset(0, -300));
     await tester.pump();
     final offsets = [for (final s in tester.stateList<EditableTextState>(find.byType(EditableText))) s.renderEditable.offset.pixels];
     expect(offsets, isNotEmpty);

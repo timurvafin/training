@@ -151,7 +151,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   String get week => _week;
   String get day => _day;
 
-  /// R-SEL-1: tab ✓.
+  /// R-SEL-1: ✓ of the day in the title menu.
   bool isCompleted(String dayName) => _progress.containsKey(dayName);
 
   /// O-WEEK (R-SEL-3).
@@ -208,6 +208,17 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     for (var k = 0; k < xs.length; k++) {
       final ei = (t.exerciseIndex + k) % xs.length;
       if (xs[ei].firstPending case final si?) return (ei: ei, si: si);
+    }
+    return null;
+  }
+
+  /// R-SET-1: the one highlighted set of the screen — the first working set without ✓ in day order
+  /// (exercises, then sets); warm-ups are skipped; null when every working set is done.
+  ({int ei, int si})? get focusSet {
+    final xs = _session.exercises;
+    for (var ei = 0; ei < xs.length; ei++) {
+      final si = xs[ei].sets.indexWhere((s) => !s.isWarmup && !s.done);
+      if (si >= 0) return (ei: ei, si: si);
     }
     return null;
   }

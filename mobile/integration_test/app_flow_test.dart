@@ -28,7 +28,7 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 /// Scrolls the day feed to «Завершить тренировку» and taps it.
 Future<void> _finish(WidgetTester tester) async {
   final f = find.text('Завершить тренировку');
-  await tester.dragUntilVisible(f, find.byType(ListView), const Offset(0, -300));
+  await tester.dragUntilVisible(f, find.byType(CustomScrollView), const Offset(0, -300));
   await _tap(tester, f);
 }
 
@@ -45,6 +45,7 @@ void main() {
     await _start(tester);
     expect(find.text('Начать заново'), findsOneWidget);
 
+    await _tap(tester, find.bySemanticsLabel(RegExp(r'Сменить день или неделю$'))); // the title menu
     await _tap(tester, find.bySemanticsLabel(RegExp(r'^День 2')));
     await _until(tester, find.text('Румынская тяга'));
     await tester.enterText(find.byType(CupertinoTextField).first, '14'); // reps of the first set
@@ -63,7 +64,9 @@ void main() {
 
     await _until(tester, find.textContaining(RegExp(r'^Завершена \d\d\.\d\d · самочувствие 7$')));
     expect(find.byType(CupertinoTextField), findsNothing);
+    await _tap(tester, find.bySemanticsLabel(RegExp(r'Сменить день или неделю$'))); // the title menu
     expect(find.bySemanticsLabel('День 2, завершён'), findsOneWidget);
+    await _tap(tester, find.bySemanticsLabel(RegExp(r'Сменить день или неделю$'))); // close
 
     await _tap(tester, find.text('Начать заново'));
     await _until(tester, find.text('Начать тренировку заново?'));
@@ -75,6 +78,7 @@ void main() {
 
   testWidgets('cardio: duration → finish → read-only', (tester) async {
     await _start(tester);
+    await _tap(tester, find.bySemanticsLabel(RegExp(r'Сменить день или неделю$'))); // the title menu
     await _tap(tester, find.bySemanticsLabel(RegExp(r'^Кардио 1')));
     await _until(tester, find.text('Длительность, мин'));
     expect(find.text('45'), findsOneWidget); // from the plan

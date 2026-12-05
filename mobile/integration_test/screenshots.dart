@@ -10,6 +10,14 @@ import 'package:training_tracker/app/controller.dart';
 import 'package:training_tracker/main.dart';
 
 const _prefix = String.fromEnvironment('SHOT_PREFIX');
+final _menu = find.bySemanticsLabel(RegExp(r'Сменить день или неделю$'));
+
+/// Lets the keyboard and scroll animations finish.
+Future<void> _wait(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
 
 Future<void> _until(WidgetTester tester, Finder f) async {
   final end = DateTime.now().add(const Duration(seconds: 10));
@@ -43,15 +51,29 @@ void main() {
     await _until(tester, find.textContaining('Завершена 24.09'));
     await _shot(tester, '07-readonly');
 
+    await _tap(tester, _menu);
     await _tap(tester, find.bySemanticsLabel(RegExp(r'^День 2')));
     await _shot(tester, '01-day');
 
     await _tap(tester, find.bySemanticsLabel('Подход 1 выполнен').first);
     await _shot(tester, '02-timer');
+
+    // Soft keyboard (the simulator's hardware keyboard must be off): one-line dock + bar «↑ ↓ Готово».
+    await _tap(tester, find.byType(CupertinoTextField).at(2));
+    await _wait(tester);
+    await _shot(tester, '04-dock-keyboard');
     await _tap(tester, find.text('Пропустить'));
+    await _shot(tester, '03-keyboard');
+    await _tap(tester, find.text('Готово'));
+    await _wait(tester);
+
+    final feed = find.byType(CustomScrollView);
+    await tester.drag(feed, const Offset(0, -300));
+    await _wait(tester);
+    await _shot(tester, '01b-day-scrolled');
 
     final finish = find.text('Завершить тренировку');
-    await tester.dragUntilVisible(finish, find.byType(ListView), const Offset(0, -300));
+    await tester.dragUntilVisible(finish, feed, const Offset(0, -300));
     await tester.pump();
     await _shot(tester, '01c-day-end');
     await _tap(tester, finish);
@@ -63,12 +85,13 @@ void main() {
     await _shot(tester, '13-settings');
     await _tap(tester, find.text('Отмена'));
 
+    await _tap(tester, _menu);
     await _tap(tester, find.bySemanticsLabel(RegExp(r'^Кардио 1')));
     await _tap(tester, find.text('Сбросить прогресс')); // D-GUARD for the day-2 draft
     await _until(tester, find.text('Длительность, мин'));
     await _shot(tester, '10-cardio');
 
-    await _tap(tester, find.bySemanticsLabel('Неделя: Неделя 3, план fullbody. Сменить неделю'));
+    await _tap(tester, _menu);
     await _shot(tester, '08-week-menu');
     await _tap(tester, find.text('Неделя 2'));
     await _until(tester, find.textContaining('Завершена 22.09'));

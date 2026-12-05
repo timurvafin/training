@@ -1,7 +1,11 @@
-// S-MAIN: sticky top (week ▾ · ⚙, day segments, C-SYNC, C-BANNER), the feed of the day
-// (S-DAY / S-EMPTY / S-CARDIO / S-READONLY) with «Завершить тренировку» at its end, O-TIMER, O-WEEK.
+// S-MAIN: pinned top (week · day ▾ · ⚙, plan and progress, C-SYNC, C-BANNER) over the feed of the day
+// (S-DAY / S-EMPTY / S-CARDIO / S-READONLY) with «Завершить тренировку» at its end, O-TIMER, O-WEEK,
+// and the keyboard bar «↑ ↓ Готово» while a field is edited.
+
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../app/controller.dart';
 import '../domain/progress.dart';
@@ -10,7 +14,6 @@ import 'sheets/finish_sheet.dart';
 import 'sheets/settings_sheet.dart';
 import 'theme.dart';
 import 'widgets/banner.dart';
-import 'widgets/day_segments.dart';
 import 'widgets/exercise_card.dart';
 import 'widgets/rest_dock.dart';
 import 'widgets/set_row.dart';
@@ -29,21 +32,27 @@ class DayScreen extends StatelessWidget {
     final mq = MediaQuery.of(context);
     final instant = mq.disableAnimations;
     final hasDock = c.timer != null;
+    final keyboard = mq.viewInsets.bottom > 0;
     return CupertinoPageScaffold(
       child: Stack(children: [
         Column(children: [
-          _top(context, mq),
           Expanded(
-            child: ListView(
+            child: CustomScrollView(
               key: PageStorageKey('feed|${c.plan.name}|${c.week}|${c.day}'),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: EdgeInsets.fromLTRB(
-                AppSpace.s4,
-                AppSpace.s6,
-                AppSpace.s4,
-                hasDock ? AppSpace.s6 : AppSpace.s8 + mq.padding.bottom,
-              ),
-              children: _feed(context),
+              slivers: [
+                // The feed scrolls under the pinned top (scroll edge appearance, see _EdgeBar).
+                PinnedHeaderSliver(child: _top(context, mq)),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpace.s4,
+                    AppSpace.s6,
+                    AppSpace.s4,
+                    hasDock || keyboard ? AppSpace.s6 : AppSpace.s8 + mq.padding.bottom,
+                  ),
+                  sliver: SliverList.list(children: _feed(context)),
+                ),
+              ],
             ),
           ),
           AnimatedSwitcher(
@@ -53,85 +62,75 @@ class DayScreen extends StatelessWidget {
             transitionBuilder: (child, a) => instant
                 ? FadeTransition(opacity: a, child: child)
                 : SizeTransition(sizeFactor: a, alignment: Alignment.topCenter, child: child),
-            child: hasDock ? RestDock(key: const ValueKey('dock'), controller: c) : const SizedBox(width: double.infinity),
+            // Keyboard up: a one-line dock, so the field being edited keeps its room.
+            child: hasDock
+                ? RestDock(key: const ValueKey('dock'), controller: c, compact: keyboard)
+                : const SizedBox(width: double.infinity),
           ),
+          if (keyboard) const KeyboardBar(),
         ]),
         if (c.weekLoading) _weekOverlay(context),
       ]),
     );
   }
 
-  /// Sticky top in bar material; scrolls itself instead of overflowing on AX sizes.
+  /// Pinned top: title menu centred between a spacer and ⚙, plan · progress, sync line, banner;
+  /// scrolls itself instead of overflowing on AX sizes.
   Widget _top(BuildContext context, MediaQueryData mq) {
     final c = controller;
-    return Container(
-      padding: EdgeInsets.only(top: mq.padding.top),
-      decoration: BoxDecoration(
-        color: col(context, AppColors.bar),
-        border: Border(bottom: BorderSide(color: col(context, AppColors.separator), width: 0.5)),
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: mq.size.height * 0.45),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(AppSpace.s4, 0, AppSpace.s4, AppSpace.s2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppTouch.min),
-                child: Row(children: [
-                  Expanded(child: Align(alignment: Alignment.centerLeft, child: WeekMenu(controller: c))),
-                  const SizedBox(width: AppSpace.s2),
-                  Press(
-                    onTap: () => showSettingsSheet(context, c),
-                    label: 'Настройки',
-                    child: Icon(CupertinoIcons.gear_alt_fill, size: AppTouch.iconMd, color: col(context, AppColors.accent)),
+    final (done, total) = _workingProgress();
+    final secondary = col(context, AppColors.secondaryLabel);
+    return _EdgeBar(
+      progress: total == 0 ? null : done / total,
+      child: Padding(
+        padding: EdgeInsets.only(top: mq.padding.top),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: mq.size.height * 0.45),
+          child: SingleChildScrollView(
+            key: const PageStorageKey('top'), // not the feed's offset
+            padding: const EdgeInsets.fromLTRB(AppSpace.s4, 0, AppSpace.s4, AppSpace.s2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppTouch.min),
+                  child: Row(children: [
+                    const SizedBox(width: AppTouch.min + AppSpace.s2),
+                    Expanded(child: Center(child: WeekMenu(controller: c))),
+                    const SizedBox(width: AppSpace.s2),
+                    Press(
+                      onTap: () => showSettingsSheet(context, c),
+                      label: 'Настройки',
+                      child: Icon(CupertinoIcons.gear_alt_fill, size: AppTouch.iconMd, color: col(context, AppColors.accent)),
+                    ),
+                  ]),
+                ),
+                Semantics(
+                  label: total == 0 ? 'План ${c.plan.name}' : 'План ${c.plan.name}. Выполнено $done из $total рабочих подходов',
+                  excludeSemantics: true,
+                  child: Text(
+                    total == 0 ? c.plan.name : '${c.plan.name} · $done из $total подходов',
+                    textAlign: TextAlign.center,
+                    style: AppText.numeric(AppText.footnote).copyWith(color: secondary),
                   ),
-                ]),
-              ),
-              DaySegments(controller: c),
-              _progress(context),
-              SyncLineView(controller: c),
-              DayBanner(controller: c),
-            ],
+                ),
+                SyncLineView(controller: c),
+                DayBanner(controller: c),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  /// Day progress under the segments (review 2026-09-27): working sets only, editable strength day only.
-  Widget _progress(BuildContext context) {
+  /// Day progress (review 2026-09-27): working sets only, editable strength day only; (0, 0) = none.
+  (int, int) _workingProgress() {
     final c = controller;
-    if (c.readonly != null) return const SizedBox.shrink();
+    if (c.readonly != null) return (0, 0);
     final working = c.session.exercises.expand((e) => e.sets).where((s) => !s.isWarmup);
-    final total = working.length;
-    if (total == 0) return const SizedBox.shrink();
-    final done = working.where((s) => s.done).length;
-    final text = 'Выполнено $done из $total рабочих подходов';
-    return Semantics(
-      label: text,
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.only(top: AppSpace.s2),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(text, style: AppText.numeric(AppText.subheadline).copyWith(color: col(context, AppColors.secondaryLabel))),
-          const SizedBox(height: AppSpace.s1),
-          Container(
-            height: 4,
-            decoration: ShapeDecoration(color: col(context, AppColors.separator), shape: const StadiumBorder()),
-            clipBehavior: Clip.antiAlias,
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: done / total,
-              heightFactor: 1,
-              child: ColoredBox(color: col(context, AppColors.success)),
-            ),
-          ),
-        ]),
-      ),
-    );
+    return (working.where((s) => s.done).length, working.length);
   }
 
   List<Widget> _feed(BuildContext context) {
@@ -254,4 +253,129 @@ class DayScreen extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Scroll edge appearance (HIG navigation bars): over the top of the feed the bar is clear, without a line;
+/// once the feed scrolls under it — bar material over a blur and a hairline. [progress] (0…1) is drawn
+/// as a thin line on the bottom edge instead of the hairline.
+class _EdgeBar extends StatefulWidget {
+  const _EdgeBar({required this.child, this.progress});
+  final Widget child;
+  final double? progress;
+
+  @override
+  State<_EdgeBar> createState() => _EdgeBarState();
+}
+
+class _EdgeBarState extends State<_EdgeBar> {
+  ScrollPosition? _position;
+  bool _under = false;
+
+  bool get _scrolled {
+    final p = _position;
+    return p != null && p.hasPixels && p.pixels > 0.5;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final p = Scrollable.maybeOf(context)?.position;
+    if (p == _position) return;
+    _position?.removeListener(_check);
+    _position = p?..addListener(_check);
+    _under = _scrolled;
+  }
+
+  void _check() {
+    if (_scrolled == _under) return;
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _check());
+      return;
+    }
+    if (mounted) setState(() => _under = _scrolled);
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_check);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = col(context, AppColors.bar);
+    final progress = widget.progress;
+    final edge = progress == null
+        ? Container(height: 0.5, color: _under ? col(context, AppColors.separator) : null)
+        : Semantics(
+            excludeSemantics: true, // the plan line says it
+            child: Container(
+              height: 2,
+              color: col(context, AppColors.fill),
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: progress,
+                heightFactor: 1,
+                child: ColoredBox(color: col(context, AppColors.success)),
+              ),
+            ),
+          );
+    return ClipRect(
+      child: BackdropFilter(
+        enabled: _under,
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+          color: _under ? bar : bar.withAlpha(0),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            widget.child,
+            edge,
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bar over the number pad, which has no Return key (HIG virtual keyboards): ↑ ↓ move between fields
+/// (reps → weight → next set), «Готово» closes the keyboard. A text-field tap region, so its taps do not
+/// unfocus the field first.
+class KeyboardBar extends StatelessWidget {
+  const KeyboardBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = col(context, AppColors.accent);
+    Widget arrow(IconData icon, String label, bool Function(FocusNode) move) => Press(
+          onTap: () {
+            final f = FocusManager.instance.primaryFocus;
+            if (f != null) move(f);
+          },
+          label: label,
+          child: Icon(icon, size: AppTouch.iconMd, color: accent),
+        );
+    return TextFieldTapRegion(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: AppTouch.min),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s2),
+        decoration: BoxDecoration(
+          color: col(context, AppColors.bar),
+          border: Border(top: BorderSide(color: col(context, AppColors.separator), width: 0.5)),
+        ),
+        child: Row(children: [
+          arrow(CupertinoIcons.chevron_up, 'Предыдущее поле', (f) => f.previousFocus()),
+          arrow(CupertinoIcons.chevron_down, 'Следующее поле', (f) => f.nextFocus()),
+          const Spacer(),
+          Press(
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            label: 'Готово',
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s3),
+              child: Center(widthFactor: 1, child: Text('Готово', style: AppText.headline.copyWith(color: accent))),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
