@@ -7,6 +7,8 @@ flutter test && flutter analyze
 flutter build ios --no-codesign --debug   # собирается и без настройки API
 ```
 
+Из Linux-контейнера agent-sandbox — `scripts/mac.sh test|analyze|build|run`: rsync `mobile/` на Mac в `~/src/personal/training-app` через мост `hostctl` и запуск там. Файлы из `.gitignore` (кэши сборки, `Secrets.xcconfig`) скрипт не передаёт и не удаляет.
+
 > CocoaPods: на этом Mac старый `/usr/local/bin/pod` 1.10 перекрывает brew-овский — запускать сборки с `PATH=/opt/homebrew/bin:$PATH`.
 
 ## Установка на iPhone
