@@ -1,14 +1,14 @@
 // Генерирует серверные .gs из .ts: esbuild снимает TS-типы, затем убираются ESM import/export →
 // top-level глобальные функции/константы (как требует Apps Script — там нет модулей).
-//   logic.ts  → ../logic.gs
-//   server.ts → ../server.gs
-// .gs — сгенерированные артефакты (в .gitignore). Запуск: node gen-gs.mjs (из app/ui).
+//   logic.ts  → logic.gs
+//   server.ts → server.gs
+// .gs — сгенерированные артефакты (в .gitignore). Запуск: npm run gen:gs (из app/).
 import { transformSync } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const FILES = [
-  { src: '../logic.ts', out: '../logic.gs' },
-  { src: '../server.ts', out: '../server.gs' },
+  { src: './logic.ts', out: './logic.gs' },
+  { src: './server.ts', out: './server.gs' },
 ]
 
 function toGs(src) {
@@ -27,7 +27,7 @@ function toGs(src) {
 
 for (const f of FILES) {
   const src = readFileSync(new URL(f.src, import.meta.url), 'utf8')
-  const gs = '// СГЕНЕРИРОВАНО из ' + f.src.replace('../', '') + ' (ui/gen-gs.mjs) — НЕ редактировать вручную.\n' + toGs(src)
+  const gs = '// СГЕНЕРИРОВАНО из ' + f.src.replace('./', '') + ' (gen-gs.mjs) — НЕ редактировать вручную.\n' + toGs(src)
   writeFileSync(new URL(f.out, import.meta.url), gs)
-  console.log(f.out.replace('../', ''), '←', f.src.replace('../', ''), ':', gs.length, 'байт')
+  console.log(f.out.replace('./', ''), '←', f.src.replace('./', ''), ':', gs.length, 'байт')
 }

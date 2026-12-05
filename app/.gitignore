@@ -6,12 +6,6 @@
 *.bak
 node_modules/
 dist/
-# index.html в корне — сгенерированный сборкой Svelte/Vite артефакт (source — ui/src/).
-# Anchored (/), чтобы не задеть ui/index.html (Vite entry).
-/index.html
-# logic.gs / server.gs — генерируются из logic.ts / server.ts (ui/gen-gs.mjs) для Apps Script.
+# logic.gs / server.gs — генерируются из logic.ts / server.ts (gen-gs.mjs) для Apps Script.
 /logic.gs
 /server.gs
-# Playwright e2e — артефакты прогона
-test-results/
-playwright-report/

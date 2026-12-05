@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { saveSession, saveCardio, getPrefs, setPrefs, doPost, backfillExerciseIds } from '../../server.ts'
-import { parseSessionProgress } from '../../logic.ts'
-import type { SessionPayload, CardioPayload } from '../../logic.ts'
+import { saveSession, saveCardio, getPrefs, setPrefs, doPost, backfillExerciseIds } from '../server.ts'
+import { parseSessionProgress } from '../logic.ts'
+import type { SessionPayload, CardioPayload } from '../logic.ts'
 
 // Юнит-тесты идемпотентного append (saveRowsIdempotent через saveSession/saveCardio). Все Apps Script-глобалы
 // замоканы — проверяем порядок веток: валидация (до lock) → lock → дубликат → запись,

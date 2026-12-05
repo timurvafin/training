@@ -10,5 +10,5 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["google-apps-script"]
   },
-  "include": ["../logic.ts", "../server.ts"]
+  "include": ["logic.ts", "server.ts"]
 }

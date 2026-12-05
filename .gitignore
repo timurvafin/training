@@ -17,7 +17,6 @@ playwright-report/
 /train-plans
 /.life/
 # Генерируемые артефакты Apps Script (собираются из *.ts)
-/app/index.html
 /app/logic.gs
 /app/server.gs
 .playwright-mcp/

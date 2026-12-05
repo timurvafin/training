@@ -3,9 +3,8 @@
 # Требует один раз: включить Apps Script API (https://script.google.com/home/usersettings)
 # и `npx @google/clasp login`. Дальше — просто ./deploy.sh
 #
-# UI на Svelte+Vite собирается в ОДИН index.html (vite-plugin-singlefile) и пушится
-# вместе с Code.gs / logic.js (→ logic.gs) / appsscript.json. Существующее боевое
-# развёртывание обновляется (URL /exec не меняется).
+# Пушится только JSON-API: server.gs + logic.gs (генерируются из *.ts) и appsscript.json.
+# HTML-клиента нет (doGet удалён). Существующее боевое развёртывание обновляется (URL /exec не меняется).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -31,20 +30,15 @@ if [ ! -f .clasp.json ]; then
   [ -f appsscript.json.bak ] && mv -f appsscript.json.bak appsscript.json
 fi
 
-echo "▶ Тесты чистой логики (logic.ts)…"
+echo "▶ Зависимости + тесты (logic.ts, server.ts)…"
+npm install --no-audit --no-fund --silent
 npm test
 
-echo "▶ Сборка UI + типчек (logic.ts/server.ts) + генерация серверных .gs (logic.gs, server.gs)…"
-( cd ui && npm install --no-audit --no-fund --silent && npm run build && npm run check && npm run typecheck && npm run gen:gs )
-cp ui/dist/index.html index.html
+echo "▶ Типчек (logic.ts/server.ts) + генерация серверных .gs (logic.gs, server.gs)…"
+npm run typecheck
+npm run gen:gs
 
-echo "▶ Проверка: в бандле нет eval/new Function (CSP песочницы Apps Script)…"
-if grep -nE 'eval\(|new Function|Function\(' index.html; then
-  echo "❌ Найден eval/new Function в бандле — Apps Script CSP это запретит." >&2
-  exit 1
-fi
-
-echo "▶ Push (index.html, server.gs + logic.gs (из *.ts), appsscript.json)…"
+echo "▶ Push (server.gs + logic.gs (из *.ts), appsscript.json)…"
 $CLASP push -f
 
 # Обновляем существующее боевое (versioned, не @HEAD) развёртывание, чтобы URL не менялся.
@@ -60,7 +54,7 @@ fi
 
 if [ -n "$DEP_ID" ]; then
   echo ""
-  echo "✅ URL веб-приложения: https://script.google.com/macros/s/$DEP_ID/exec"
+  echo "✅ URL JSON-API (/exec): https://script.google.com/macros/s/$DEP_ID/exec"
 else
   echo "⚠ Не удалось определить deploymentId — 'npx @google/clasp list-deployments'." >&2
 fi

@@ -3,11 +3,19 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "HTML-трекер тренировок (Apps Script + Google Sheets) — тесты чистой логики",
+  "description": "Бэкенд трекера тренировок (Apps Script JSON-API + Google Sheets): тесты, типчек, генерация .gs",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js && vitest run tests/server.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "gen:gs": "node gen-gs.mjs"
   },
   "engines": {
     "node": ">=23.6"
+  },
+  "devDependencies": {
+    "@types/google-apps-script": "^2.0.9",
+    "esbuild": "^0.28.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.8"
   }
 }

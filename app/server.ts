@@ -1,6 +1,6 @@
 /**
- * HTML-трекер тренировок — Apps Script backend (источник на TypeScript).
- * Серверный `server.gs` ГЕНЕРИРУЕТСЯ из этого файла (ui/gen-gs.mjs: esbuild снимает типы,
+ * Трекер тренировок — Apps Script JSON-API backend (источник на TypeScript).
+ * Серверный `server.gs` ГЕНЕРИРУЕТСЯ из этого файла (gen-gs.mjs: esbuild снимает типы,
  * убираются import/export → глобальные функции/константы, как требует Apps Script). Не править server.gs руками.
  *
  * `import ... from './logic'` — только для типчека (tsc); генератор его удаляет, а функции logic
@@ -23,16 +23,10 @@ const SESSION_COL_COUNT = 16 // ширина «Сессии» — см. DATA-CON
 const CARDIO_SHEET = 'Кардио'
 const CARDIO_COL_COUNT = 12  // ширина «Кардио» — см. DATA-CONTRACT.md
 
-function doGet(_e: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.HtmlOutput {
-  return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('Тренировка')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-}
-
 /**
  * JSON-API для нативного клиента: POST, тело `{ action, args }` (args — позиционные аргументы функции).
  * Ответ — `{ ok: true, result }` либо `{ ok: false, code: 'bad_request'|'bad_action'|'exception', error }`.
- * Ошибки save* (валидация/busy/…) приходят внутри result, как и в google.script.run. Контракт — DATA-CONTRACT.md.
+ * Ошибки save* (валидация/busy/…) приходят внутри result. Контракт — DATA-CONTRACT.md.
  */
 export function doPost(e: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Content.TextOutput {
   const API: Record<string, (...args: any[]) => unknown> = {
@@ -179,7 +173,7 @@ function saveRowsIdempotent<P extends { session_id?: string }>(
 }
 
 /** Идемпотентно записать силовую сессию (по подходам) в лист «Сессии». payload — см. DATA-CONTRACT.md. */
-// `export` нужен для юнит-тестов (ui/tests/server.test.ts); gen-gs.mjs срезает его при генерации server.gs.
+// `export` нужен для юнит-тестов (tests/server.test.ts); gen-gs.mjs срезает его при генерации server.gs.
 export function saveSession(payload: SessionPayload): SaveResult {
   return saveRowsIdempotent(SESSIONS_SHEET, SESSION_COL_COUNT, payload, validatePayload, buildSessionRows)
 }

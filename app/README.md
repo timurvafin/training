@@ -1,34 +1,21 @@
 # Бэкенд трекера тренировки (Apps Script + Google Sheets)
 
-> Клиент — iOS-приложение [`mobile/`](../mobile/README.md), ходит в `doPost` JSON-API. Старый Svelte-клиент (`ui/`, HTML через `doGet`) **не поддерживается** и будет удалён; описание ниже про UI — историческое.
+> Клиент — iOS-приложение [`mobile/`](../mobile/README.md), ходит в `doPost` JSON-API. HTML-клиента нет.
 
-Мобильное приложение для трекинга тренировки в реальном времени. Читает план дня из
+JSON-API для трекинга тренировки в реальном времени. Отдаёт план дня из
 вкладки «План», пишет факт по подходам во вкладку «Сессии» (кардио — в «Кардио»). Хостится самим
 Apps Script — отдельный сервер не нужен. Агент (`/plan-next-week`) забирает «Сессии» и планирует дальше.
 
 - **Поведение (спека):** `SPEC.md` (правила R-…), решения — `docs/adr/`
 - **Контракт данных:** `DATA-CONTRACT.md` (структура листов и JSON-обмена)
-- **Бэкенд:** `server.ts` (TypeScript) — `doGet` (отдаёт app), `bootstrap`, `getPlan`, `listPlans`, `getPrefs`/`setPrefs`, `getProgress`, `saveSession`/`saveCardio`
+- **Бэкенд:** `server.ts` (TypeScript) — `doPost` (JSON-роутер), `bootstrap`, `getPlan`, `listPlans`, `getPrefs`/`setPrefs`, `getProgress`, `saveSession`/`saveCardio`
   (общий идемпотентный `saveRowsIdempotent`, с валидацией). Типы Apps Script — через `@types/google-apps-script`.
   Чистая логика — `logic.ts`. Серверные `.gs` для Apps Script **генерируются** из `.ts` (см. ниже).
-- **Фронтенд:** Svelte + Vite, исходники в `ui/src/`, собираются в один `index.html` (inline JS+CSS)
-  плагином `vite-plugin-singlefile` — формат, который требует Apps Script. Состояние между запусками — на сервере (prefs в ScriptProperties), `localStorage` не используется.
 
-`logic.ts` — **единый типизированный источник** правил (ESM): клиент (`ui/src/`) импортирует его напрямую,
+`logic.ts` — **единый типизированный источник** правил (ESM):
 Node-тесты импортируют его напрямую (Node strip-types). Серверные `logic.gs`/`server.gs` для Apps Script
-**генерируются** из `logic.ts`/`server.ts` скриптом `ui/gen-gs.mjs` (esbuild снимает типы, `import`/`export`
+**генерируются** из `logic.ts`/`server.ts` скриптом `gen-gs.mjs` (esbuild снимает типы, `import`/`export`
 убираются → top-level глобальные функции). `.gs` — генерируемые артефакты (в `.gitignore`), править их руками нельзя.
-
-## Локальная разработка
-
-```bash
-cd projects/training/app/ui
-npm install
-npm run dev      # Vite dev-сервер; google.script.run недоступен → gas() отдаёт mock-план
-```
-
-Вне Apps Script (`npm run dev`) `lib/gas.ts` подставляет mock (план/сохранение), чтобы крутить UI локально.
-Симуляция офлайна для теста ретраев: в консоли браузера `localStorage.mock_offline = '1'` (вернуть — `'0'`).
 
 ## Деплой
 
@@ -54,10 +41,9 @@ cd projects/training/app
 ./deploy.sh
 ```
 
-`deploy.sh`: гоняет тесты `logic.ts` → собирает UI (`ui` → один `index.html`) → **типчек** (`tsc --noEmit`
-по `logic.ts`/`server.ts`) → генерирует серверные `logic.gs`+`server.gs` из `.ts` (`ui/gen-gs.mjs`) → проверяет,
-что в бандле нет `eval`/`new Function` (CSP песочницы) → `clasp push` (`index.html`, `server.gs`, `logic.gs`,
-`appsscript.json`) → обновляет существующее боевое развёртывание (URL `/exec` не меняется).
+`deploy.sh`: `npm install` → тесты (`npm test`) → **типчек** (`tsc --noEmit`
+по `logic.ts`/`server.ts`) → генерирует серверные `logic.gs`+`server.gs` из `.ts` (`gen-gs.mjs`) →
+`clasp push` (`server.gs`, `logic.gs`, `appsscript.json`) → обновляет существующее боевое развёртывание (URL `/exec` не меняется).
 
 **Первый запуск** (когда `.clasp.json` ещё нет): `deploy.sh` сам создаёт привязанный к таблице скрипт
 (`clasp create-script --parentId $SPREADSHEET_ID`) и делает **первое** развёртывание, печатая URL `/exec`.
@@ -67,7 +53,6 @@ cd projects/training/app
 Доступ веб-приложения — **«Только я»** (`appsscript.json`: `access: MYSELF`), запуск **от лица открывающего**
 (`executeAs: USER_ACCESSING`). Анонимный доступ закрыт.
 
-`index.html` в корне — **сгенерированный** артефакт сборки (в `.gitignore`); source — это `ui/src/`.
 Серверные `logic.gs`/`server.gs` тоже **генерируются** (из `logic.ts`/`server.ts`) и лежат в `.gitignore`.
 
 ## Доступ
@@ -77,68 +62,24 @@ cd projects/training/app
 
 ## Использование
 
-1. Агент/ты заполняет вкладку «План» (формат — `DATA-CONTRACT.md`).
-2. Открываешь приложение на телефоне → на старте короткий **экран загрузки** (бренд + прогресс), пока тянется план.
-3. Слева в шапке — крупный **селект-дропдаун НЕДЕЛИ** (по умолч. последняя неделя); справа — кнопки финиша (флаг) и настроек **⚙**. Какой именно день открыт — видно по **активной вкладке** (дни — вкладки сверху). **Шапка липкая** (селект недели + вкладки + статус не скроллятся; прокручивается только лента контента под ними). **Неделя** выбирается прямо в **шапке** — смена подгружает факт недели (короткий оверлей). В **настройках ⚙** — только **План** и звук сигнала отдыха; недели там больше нет. Смена плана перечитывает таблицу (с экраном загрузки) и обновляет список недель в шапке.
-4. По каждому подходу вписываешь Повторы / Вес / RPE, тапаешь ✓. 🔥-разминки приходят из плана. Под номером (#) видна длительность отдыха; **тап по # переключает тип подхода** — разминка (🔥) ↔ рабочий (таймер он НЕ запускает).
-5. **Таймер отдыха** авто-стартует при ✓ любого подхода — рабочего или разминки (длительность — из колонки «Отдых» плана, иначе дефолт). Док снизу: −15 / пауза / +15 / «Пропустить». Если отдых превышен — счёт идёт вверх янтарным. Таймер переживает блокировку экрана (моменты по `Date.now()`), перезагрузку — нет.
-6. Степпер **−/+** под подходами — менять число подходов. Кардио-день — форма (вид/мин/пульс/RPE).
-7. **Завершить** — синяя кнопка-флаг в **шапке** (рядом с ⚙). Пока отправлять нечего (силовая без единого ✓/повтора или кардио без длительности) — кнопка **неактивна**. При нажатии (силовая — с оценкой самочувствия 1–10) данные один раз уходят в «Сессии» или «Кардио».
-   - В черновике (пока копишь подходы) **статус-строка скрыта** — лишней плашки нет. Она появляется под вкладками только при отправке (**«Отправляем…»** → **«Отправлено»**) или офлайне (**«Оффлайн — отправится позже»** с кнопкой **↻ Повторить** прямо в строке).
-   - Завершённый день открывается только на чтение (✓ на вкладке); «Начать заново» — новая сессия.
-   - Нет сети при отправке — ретрай-кнопка **↻** в статус-строке (авто-ретрай при возврате сети). Черновик только в памяти: **не закрывай вкладку** до успешной отправки.
-   - Повторная синхронизация той же тренировки не создаёт дублей (идемпотентность по `session_id`).
+Клиент и его поведение — [`mobile/README.md`](../mobile/README.md) и [`SPEC.md`](SPEC.md).
 
 ## Тесты
 
-Чистая логика (`logic.ts`) покрыта юнит-тестами на встроенном раннере Node (без зависимостей).
-Тесты импортируют `logic.ts`/`timer.ts` напрямую как ESM (Node strip-types — нужен **Node ≥ 23.6**):
-
 ```bash
 cd projects/training/app
-npm test          # node --test tests/*.test.js
+npm install
+npm test          # node --test tests/*.test.js + vitest run tests/server.test.ts
+npm run typecheck # tsc --noEmit по logic.ts/server.ts (strict, @types/google-apps-script)
+npm run gen:gs    # logic.gs/server.gs из .ts
 ```
 
-Тесты проверяют: парсинг плана (вкл. колонку «Отдых» — оба формата, backward-compat), валидацию payload
-(коды ошибок, диапазоны RPE/вес/повторы, лимит размера), идемпотентность (`findDuplicate`), сборку строк
-«Сессии»/«Кардио», сбор подходов из состояния (`collectSets`). Отдельный набор — **rest-таймер**
-(`tests/timer.test.js`, чистый модуль `ui/src/lib/timer.ts` на фейковых часах: старт/пауза/±/пропуск/переотдых,
-serialize/restore после reload). `server.ts` и клиент вызывают те же функции из `logic.ts` — тесты покрывают
-и серверную, и клиентскую логику.
-
-**Юнит-тесты UI (Vitest + jsdom)** — стор, чистые трансформы состояния и серверная идемпотентность:
-
-```bash
-cd projects/training/app/ui
-npm test          # vitest run (src/lib/*.test.ts, tests/*.test.ts)
-```
-
-Покрывают `store` через фасад (`loadPlan`/`touch`/`syncNow` online+offline/guard смены дня-недели/`startNew`/
-`syncStatus`/сбой localStorage), `state` (`buildState`/`buildPayload`, фильтр по неделе, rest-дефолты) и
-`saveRowsIdempotent` с моками Apps Script-глобалов (busy/no_sheet/duplicate/success). Стор разнесён
-на доменные модули `ui/src/lib/store/` (`appState`/`loading`/`restTimer`/`session`/`plan`/`sync`) за фасадом
-`store.svelte.ts` — компоненты импортируют только фасад.
-
-**E2E (Playwright)** — поверх локального Vite dev-сервера с offline-mock бэкендом (`ui/src/lib/gas.ts`):
-
-```bash
-cd projects/training/app/ui
-npm run e2e       # playwright test (e2e/) — при первом запуске: npx playwright install chromium
-```
-
-Покрывают пользовательские сценарии на реальном DOM: загрузка плана/вкладки/заметки, лог→завершение→lock,
-переключение дня (в т.ч. после завершения), rest-таймер (старт/±/пауза/пропуск), смена недели в шапке,
-кардио-форма, restore после reload, offline→ретрай. Селекторы — стабильные (`data-testid`/`aria`).
-
-Проверка типов: серверная (`logic.ts` + `server.ts`, strict, `@types/google-apps-script`) — `cd ui && npm run typecheck`
-(`tsc --noEmit -p tsconfig.gs.json`, тот же типчек выполняет `deploy.sh` перед генерацией `.gs`); клиентская
-(весь `ui/src`, strict) — `cd ui && npm run check` (`svelte-check`, 0 ошибок); тесты (vitest, тянут `server.ts`
-с GAS-глобалами) — `cd ui && npm run test:typecheck` (`svelte-check` по `tsconfig.test.json`).
+- `tests/logic.test.js` — чистая логика `logic.ts` на встроенном раннере Node (импорт `.ts` напрямую, Node strip-types):
+  парсинг плана (вкл. колонку «Отдых»), валидация payload, идемпотентность (`findDuplicate`), сборка строк «Сессии»/«Кардио».
+- `tests/server.test.ts` (Vitest) — `server.ts` с моками Apps Script-глобалов: `saveRowsIdempotent`
+  (busy/no_sheet/duplicate/success/exception), prefs, `parseSessionProgress`, `backfillExerciseIds`, роутер `doPost`.
 
 ## Ограничения прототипа
 
-- **Offline — «resilient, не cold-start».** Открой приложение при наличии сети; оно переживёт потерю связи
-  во время тренировки (пока вкладка открыта) и синканёт в конце. Полностью офлайн «с нуля»
-  Apps Script-хостинг не гарантирует — это отдельный шаг (PWA).
 - Источник правды по структуре — `DATA-CONTRACT.md`. Менять колонки — синхронно здесь и в коде.
 - Вкладку «Активная» приложение не трогает.

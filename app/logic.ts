@@ -1,9 +1,8 @@
 /**
  * Чистая логика трекера тренировок (без SpreadsheetApp / DOM / сети).
- * ЕДИНЫЙ ИСТОЧНИК для трёх потребителей:
- *  - Клиент (Vite/Svelte): импортирует этот файл напрямую (ESM .ts).
+ * ЕДИНЫЙ ИСТОЧНИК для двух потребителей:
  *  - Node-тесты: tests/logic.test.ts импортирует напрямую (Node strip-types).
- *  - Apps Script сервер: `logic.gs` ГЕНЕРИРУЕТСЯ из этого файла (ui/gen-gs.mjs:
+ *  - Apps Script сервер: `logic.gs` ГЕНЕРИРУЕТСЯ из этого файла (gen-gs.mjs:
  *    esbuild снимает типы + убираются `export` → функции становятся глобальными). Не править logic.gs руками.
  *
  * Контракт данных — DATA-CONTRACT.md. Ключи везде на английском.
@@ -23,7 +22,7 @@ export interface ValidationError {
 export type ValidationResult = { ok: true } | ValidationError
 
 // Результат saveSession/saveCardio (server.ts saveRowsIdempotent): успех либо ошибка валидации/записи.
-// Единый источник для сервера (server.ts) и клиента (ui/types.ts реэкспортит) — не дублировать.
+// Единый источник для сервера (server.ts) — не дублировать.
 export type SaveResult = { ok: true; written: number; duplicate?: boolean } | ValidationError
 
 // Серверные настройки выбора (план/неделя/день/звук) — переживают перезапуск (localStorage ломается в iframe на iOS).
