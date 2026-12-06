@@ -14,5 +14,8 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "RestActivityPlugin") {
+      RestActivityPlugin.register(with: registrar)  // rest timer Live Activity (R-TMR-10)
+    }
   }
 }
