@@ -96,7 +96,9 @@ class _Bar extends StatelessWidget {
             color: CupertinoColors.systemFill.resolveFrom(context), // visible on both backgrounds
             alignment: AlignmentDirectional.centerStart,
             child: FractionallySizedBox(
+              key: const ValueKey('loading-fill'),
               widthFactor: value.clamp(0, 1),
+              heightFactor: 1, // without it the childless ColoredBox gets zero height
               child: ColoredBox(color: AppColors.accent.resolveFrom(context)),
             ),
           ),

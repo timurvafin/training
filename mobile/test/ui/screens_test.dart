@@ -22,6 +22,10 @@ void main() {
     expect(find.text('Загружаю план…'), findsOneWidget);
     expect(find.text('Планы'), findsNothing);
     expect(r.c.loadDone, isFalse);
+    await tester.pump(const Duration(seconds: 3));
+    final fill = tester.getSize(find.byKey(const ValueKey('loading-fill')));
+    expect(fill.height, greaterThan(0)); // the fill is drawn, not a zero-height box
+    expect(fill.width, greaterThan(0.4 * 160));
     gate.complete();
     await started;
     expect(r.c.phase, Phase.ready);
