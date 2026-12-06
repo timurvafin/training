@@ -39,6 +39,7 @@ Future<Widget> buildApp({bool demo = false, RestNotifier? notifier}) async {
     haptics: const SystemHaptics(),
     activity: ChannelRestActivity(),
     network: networkStatus(),
+    finishDelay: const Duration(milliseconds: 250),
   );
   WidgetsBinding.instance.addObserver(controller);
   unawaited(controller.start());

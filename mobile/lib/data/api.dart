@@ -53,7 +53,7 @@ class ApiClient {
 
   /// POST `{action, args}`; returns `result` of `{ok: true, result}`.
   Future<Object?> call(String action, [List<Object?> args = const []]) async {
-    final token = await tokenProvider.token();
+    final token = await silentToken();
     final http.Response res;
     try {
       res = await _post(token, jsonEncode({'action': action, 'args': args})).timeout(timeout);
@@ -75,6 +75,16 @@ class ApiClient {
     if (json is! Map<String, dynamic>) throw ApiAuthRequired();
     if (json['ok'] != true) throw ApiRejected(jsonStr(json['code']), jsonStr(json['error']));
     return json['result'];
+  }
+
+  /// Silent Google token under the same client timeout: a sign-in that hangs without network
+  /// ends as [ApiOffline] (R-START-5), not as an endless loading screen.
+  Future<String> silentToken() async {
+    try {
+      return await tokenProvider.token().timeout(timeout);
+    } on TimeoutException catch (e) {
+      throw ApiOffline(e);
+    }
   }
 
   /// Apps Script answers 302 to script.googleusercontent.com; the body is fetched with a GET there.

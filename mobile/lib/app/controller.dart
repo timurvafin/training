@@ -110,6 +110,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     DateTime Function()? now,
     this.saveDelay = const Duration(milliseconds: 300),
     this.retryEvery = const Duration(seconds: 30),
+    this.finishDelay = Duration.zero,
     Stream<bool>? network,
   }) : now = now ?? DateTime.now {
     _networkSub = network?.listen((online) {
@@ -133,9 +134,12 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// R-FIN-8: auto retry period after a network failure while the app is on screen.
   final Duration retryEvery;
 
+  /// R-START-1: S-LOADING stays this long after the data is in, so the bar can run to 100%.
+  final Duration finishDelay;
+
   Phase _phase = Phase.loading;
-  int _loadStep = 0;
-  String _loadingPlan = '';
+  String _loadStatus = '';
+  bool _loadDone = false;
   String _startError = '';
   List<String> _plans = const [];
   Plan _plan = const Plan(name: '', weeks: [], days: []);
@@ -162,12 +166,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   Phase get phase => _phase;
 
-  /// S-LOADING: plan being loaded (start: from the draft/prefs, may be empty; switch: the target).
-  String get loadingPlan => _loadingPlan;
+  /// S-LOADING status line: the request in flight right now (R-START-1, R-SEL-6).
+  String get loadStatus => _loadStatus;
 
-  /// S-LOADING: current step. Start: 0 «Планы» (bootstrap), 1 «План», 2 «Факт недели»;
-  /// switch ([plan] is still the old one): 0 «План», 1 «Факт недели».
-  int get loadStep => _loadStep;
+  /// S-LOADING: everything is loaded, the bar runs to 100% (only on success).
+  bool get loadDone => _loadDone;
 
   /// S-ERROR reason (R-START-5).
   String get startError => _startError;
@@ -270,25 +273,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final d = draft?.session;
     _phase = Phase.loading;
     _msg = null;
-    _loadStep = 0;
-    _loadingPlan = d?.plan ?? store.planName ?? '';
-    _notify();
+    _loading('Вход в Google…');
     try {
+      await api.silentToken();
+      _loading('Загружаю план…');
       final b = await api.bootstrap(d?.plan ?? store.planName);
       if (b.plans.isEmpty) return _setPhase(Phase.noPlan);
       var plan = b.plan;
       Map<String, Session>? progress = b.progress;
       if (!b.plans.contains(plan.name)) {
         // Requested plan is gone (R-START-2 → first tab).
-        _loadStep = 1;
-        _loadingPlan = b.plans.first;
-        _notify();
+        _loading('Загружаю план «${b.plans.first}»…');
         plan = await api.getPlan(b.plans.first);
         progress = null;
       }
-      _loadingPlan = plan.name;
-      _loadStep = 2;
-      _notify();
       if (plan.isEmpty) return _setPhase(Phase.noPlan);
       final fits = d != null && d.plan == plan.name && plan.weeks.contains(d.week) && plan.day(d.day) != null;
       final lastWeek = store.lastWeek, lastDay = store.lastDay;
@@ -296,7 +294,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _plan = plan;
       _week = fits ? d.week : (plan.weeks.contains(lastWeek) ? lastWeek! : plan.weeks.last);
       _day = fits ? d.day : (lastDay != null && plan.day(lastDay) != null ? lastDay : plan.days.first.dayName);
-      _progress = progress != null && _week == b.week ? progress : await api.getProgress(plan.name, _week);
+      if (progress == null || _week != b.week) {
+        _loading('Загружаю факт недели…');
+        progress = await api.getProgress(plan.name, _week);
+      }
+      _progress = progress;
       var restore = fits ? draft : null;
       if (restore != null && draftAlreadySent(_progress, restore.session)) {
         await _clearDraft(); // R-START-9
@@ -306,6 +308,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _openDay(draft: restore);
       if (_timer == null) _bg(activity.end()); // R-TMR-10: a leftover from the previous run
       if (d != null && !fits) _msg = const SyncLine(SyncKind.staleDraft, 'Черновик не подходит к плану'); // R-START-8
+      await _finishLoading();
       _phase = Phase.ready;
       _notify();
       if (_session.sending) {
@@ -369,16 +372,13 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> selectPlan(String name) async {
     if (name == _plan.name || !await _guard()) return;
     _phase = Phase.loading;
-    _loadStep = 0;
-    _loadingPlan = name;
-    _notify();
+    _loading('Загружаю план «$name»…');
     try {
       final plan = await api.getPlan(name);
       if (plan.isEmpty) throw ApiRejected('no_weeks', 'в плане нет недель');
       final lastWeek = store.lastWeek, lastDay = store.lastDay;
       final week = plan.weeks.contains(lastWeek) ? lastWeek! : plan.weeks.last;
-      _loadStep = 1;
-      _notify();
+      _loading('Загружаю факт недели…');
       final progress = await api.getProgress(plan.name, week);
       _plan = plan;
       _week = week;
@@ -388,6 +388,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       _bg(store.setLastWeek(week));
       _bg(store.setLastDay(_day));
       _openDay();
+      await _finishLoading();
     } catch (e) {
       _msg = SyncLine(SyncKind.error, 'План не загрузился: ${e is ApiRejected && e.code == 'no_weeks' ? e.message : _reason(e)}');
     }
@@ -728,6 +729,20 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   /// R-SYNC-4: a message lives until the next user action (except «Отправляем…»).
   void _act() {
     if (_msg?.kind != SyncKind.sending) _msg = null;
+  }
+
+  void _loading(String status) {
+    _loadStatus = status;
+    _loadDone = false;
+    _notify();
+  }
+
+  /// Success only: «Почти готово…», the bar runs to 100%, then the caller leaves S-LOADING.
+  Future<void> _finishLoading() async {
+    _loadStatus = 'Почти готово…';
+    _loadDone = true;
+    _notify();
+    if (finishDelay > Duration.zero) await Future<void>.delayed(finishDelay);
   }
 
   void _setPhase(Phase p) {

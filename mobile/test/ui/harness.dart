@@ -18,9 +18,13 @@ import '../domain/fixtures.dart';
 
 class FakeTokens implements TokenProvider {
   int interactive = 0;
+
+  /// While set, the silent token waits for it (a hanging Google sign-in).
+  Future<void>? gate;
   @override
   Future<String> token({bool interactive = false}) async {
     if (interactive) this.interactive++;
+    if (!interactive) await gate;
     return 'tok';
   }
 }

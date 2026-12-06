@@ -1,69 +1,87 @@
-// S-LOADING (R-START-1, R-SEL-6): title, load steps with the current one marked, progress bar.
+// S-LOADING (R-START-1, R-SEL-6): title at the optical centre, a thin bar under it, the current step
+// as a status line at the bottom. Almost the whole start is one `bootstrap` request, so the bar is
+// time-based: it crawls and slows down towards ~90% and runs to 100% only when the data is in.
+
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../app/controller.dart';
 import '../theme.dart';
 import 'full_screen.dart';
 
-class LoadingScreen extends StatelessWidget {
+/// Bar value while a request is in flight: ~25% at 1 s, ~60% at 3 s, ~80% at 6 s, never above 90%.
+double crawlProgress(Duration elapsed) => 0.04 + 0.86 * (1 - math.exp(-elapsed.inMilliseconds / 3000));
+
+class LoadingScreen extends StatefulWidget {
   const LoadingScreen(this.controller, {super.key});
   final AppController controller;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
-          final c = controller;
-          final start = c.plan.name.isEmpty; // plan switch keeps the old plan until the new one is in
-          final planStep = c.loadingPlan.isEmpty ? 'План' : 'План «${c.loadingPlan}»';
-          final steps = start ? ['Планы', planStep, 'Факт недели'] : [planStep, 'Факт недели'];
-          final cur = c.loadStep.clamp(0, steps.length - 1);
-          return FullScreen(children: [
-            FullTitle(start ? 'Тренировки' : 'Меняем план'),
-            for (final (i, s) in steps.indexed) _Step(s, done: i < cur, current: i == cur),
-            _Progress(cur / steps.length),
-          ]);
-        },
-      );
+  State<LoadingScreen> createState() => _LoadingScreenState();
 }
 
-class _Step extends StatelessWidget {
-  const _Step(this.text, {required this.done, required this.current});
-  final String text;
-  final bool done, current;
+class _LoadingScreenState extends State<LoadingScreen> with TickerProviderStateMixin {
+  late final Ticker _ticker;
+  late final AnimationController _finish =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 200))..addListener(_redraw);
+  Duration _elapsed = Duration.zero;
+  double _from = 0; // bar value when the data came in
+
+  AppController get c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((e) => setState(() => _elapsed = e))..start();
+    c.addListener(_onController);
+    _checkDone();
+  }
+
+  void _redraw() => setState(() {});
+
+  void _onController() => setState(_checkDone);
+
+  void _checkDone() {
+    if (!c.loadDone || _finish.isAnimating || _finish.value > 0) return;
+    _from = crawlProgress(_elapsed);
+    _ticker.stop();
+    _finish.forward();
+  }
+
+  @override
+  void dispose() {
+    c.removeListener(_onController);
+    _ticker.dispose();
+    _finish.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final label2 = AppColors.secondaryLabel.resolveFrom(context);
-    final Widget mark = done
-        ? Icon(CupertinoIcons.checkmark_circle_fill, size: AppTouch.iconMd, color: AppColors.success.resolveFrom(context))
-        : current
-            ? CupertinoActivityIndicator(radius: 9, animating: !MediaQuery.disableAnimationsOf(context))
-            : Icon(CupertinoIcons.circle, size: AppTouch.iconMd, color: label2);
-    return Semantics(
-      liveRegion: current,
-      label: done ? '$text — готово' : current ? '$text — загружается' : text,
-      excludeSemantics: true,
-      child: Row(children: [
-        SizedBox(width: AppTouch.iconMd, child: Center(child: mark)),
-        const SizedBox(width: AppSpace.s3),
-        Expanded(
-          child: Text(
-            text,
-            style: AppText.body.copyWith(
-              color: current ? AppColors.label.resolveFrom(context) : label2,
-              fontWeight: current ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
+    final start = c.plan.name.isEmpty; // plan switch keeps the old plan until the new one is in
+    final value = c.loadDone ? _from + (1 - _from) * _finish.value : crawlProgress(_elapsed);
+    return FullScreen(
+      hero: true,
+      footer: Semantics(
+        liveRegion: true,
+        child: Text(
+          c.loadStatus,
+          textAlign: TextAlign.center,
+          style: AppText.footnote.copyWith(color: AppColors.secondaryLabel.resolveFrom(context)),
         ),
-      ]),
+      ),
+      children: [
+        FullTitle(start ? 'Тренировки' : 'Меняем план', align: TextAlign.center),
+        Center(child: _Bar(value)),
+      ],
     );
   }
 }
 
-class _Progress extends StatelessWidget {
-  const _Progress(this.value);
+class _Bar extends StatelessWidget {
+  const _Bar(this.value);
   final double value;
 
   @override
@@ -73,11 +91,12 @@ class _Progress extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.full),
           child: Container(
-            height: 4,
-            color: AppColors.fill.resolveFrom(context),
+            width: 160,
+            height: 3,
+            color: CupertinoColors.systemFill.resolveFrom(context), // visible on both backgrounds
             alignment: AlignmentDirectional.centerStart,
             child: FractionallySizedBox(
-              widthFactor: value,
+              widthFactor: value.clamp(0, 1),
               child: ColoredBox(color: AppColors.accent.resolveFrom(context)),
             ),
           ),

@@ -7,10 +7,16 @@ import '../theme.dart';
 /// Centered column with a large title; scrolls instead of overflowing at large Dynamic Type.
 /// With a [footer] the column starts at the top and the footer is pinned above the bottom safe area
 /// (thumb zone, like «Отправить» of SH-FINISH).
+/// [hero]: the column is centred at the optical centre (a bit above the middle) and the footer area
+/// keeps the button's height, so S-LOADING and S-ERROR put their block at the same place.
 class FullScreen extends StatelessWidget {
-  const FullScreen({super.key, required this.children, this.footer});
+  const FullScreen({super.key, required this.children, this.footer, this.hero = false});
   final List<Widget> children;
   final Widget? footer;
+  final bool hero;
+
+  /// Block centre at ~44% of the body height.
+  static const _optical = Alignment(0, -0.12);
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +26,7 @@ class FullScreen extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: (box.maxHeight - 2 * AppSpace.s8).clamp(0, double.infinity)),
           child: Align(
-            alignment: footer == null ? Alignment.center : Alignment.topCenter,
+            alignment: hero ? _optical : (footer == null ? Alignment.center : Alignment.topCenter),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -40,7 +46,15 @@ class FullScreen extends StatelessWidget {
             ? body
             : Column(children: [
                 Expanded(child: body),
-                Padding(padding: const EdgeInsets.fromLTRB(AppSpace.s6, 0, AppSpace.s6, AppSpace.s5), child: f),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpace.s6, 0, AppSpace.s6, AppSpace.s5),
+                  child: hero
+                      ? ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: AppTouch.primary),
+                          child: Align(alignment: Alignment.bottomCenter, child: f),
+                        )
+                      : f,
+                ),
               ]),
       ),
     );
@@ -49,14 +63,16 @@ class FullScreen extends StatelessWidget {
 
 /// `largeTitle` bold, as the prototype's `h1`.
 class FullTitle extends StatelessWidget {
-  const FullTitle(this.text, {super.key});
+  const FullTitle(this.text, {super.key, this.align});
   final String text;
+  final TextAlign? align;
 
   @override
   Widget build(BuildContext context) => Semantics(
         header: true,
         child: Text(
           text,
+          textAlign: align,
           style: AppText.largeTitle.copyWith(fontWeight: FontWeight.w700, color: AppColors.label.resolveFrom(context)),
         ),
       );
@@ -64,23 +80,25 @@ class FullTitle extends StatelessWidget {
 
 /// Secondary body text under the title.
 class FullText extends StatelessWidget {
-  const FullText(this.text, {super.key});
+  const FullText(this.text, {super.key, this.align});
   final String text;
+  final TextAlign? align;
 
   @override
   Widget build(BuildContext context) =>
-      Text(text, style: AppText.body.copyWith(color: AppColors.secondaryLabel.resolveFrom(context)));
+      Text(text, textAlign: align, style: AppText.body.copyWith(color: AppColors.secondaryLabel.resolveFrom(context)));
 }
 
 /// 48pt status icon at the top of an error-like screen.
 class FullIcon extends StatelessWidget {
-  const FullIcon(this.icon, this.color, {super.key});
+  const FullIcon(this.icon, this.color, {super.key, this.centered = false});
   final IconData icon;
   final CupertinoDynamicColor color;
+  final bool centered;
 
   @override
   Widget build(BuildContext context) => Align(
-        alignment: AlignmentDirectional.centerStart,
+        alignment: centered ? AlignmentDirectional.center : AlignmentDirectional.centerStart,
         child: Icon(icon, size: 48, color: color.resolveFrom(context)),
       );
 }

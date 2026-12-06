@@ -12,35 +12,53 @@ import 'package:training_tracker/ui/screens/sign_in_screen.dart';
 import 'harness.dart';
 
 void main() {
-  testWidgets('S-LOADING start: title, steps with the plan from prefs', (tester) async {
+  testWidgets('S-LOADING start (R-START-1): title, status of the real step, no step list', (tester) async {
     final r = await rig(prefs: {'plan_name': 'fullbody'}, start: false);
     final gate = Completer<void>();
     r.server.gate = gate.future;
     final started = r.c.start(); // bootstrap is in flight
     await pumpHost(tester, LoadingScreen(r.c));
     expect(find.text('Тренировки'), findsOneWidget);
-    expect(find.text('Планы'), findsOneWidget);
-    expect(find.text('План «fullbody»'), findsOneWidget);
-    expect(find.text('Факт недели'), findsOneWidget);
-    expect(find.bySemanticsLabel('Планы — загружается'), findsOneWidget);
+    expect(find.text('Загружаю план…'), findsOneWidget);
+    expect(find.text('Планы'), findsNothing);
+    expect(r.c.loadDone, isFalse);
     gate.complete();
     await started;
     expect(r.c.phase, Phase.ready);
   });
 
-  testWidgets('S-LOADING plan switch (R-SEL-6): «Меняем план» with the target plan', (tester) async {
+  testWidgets('S-LOADING plan switch (R-SEL-6): «Меняем план», status with the target plan', (tester) async {
     final r = await rig();
     final gate = Completer<void>();
     r.server.gate = gate.future;
     final switched = r.c.selectPlan('Восстановление');
     await pumpHost(tester, LoadingScreen(r.c));
     expect(find.text('Меняем план'), findsOneWidget);
-    expect(find.text('План «Восстановление»'), findsOneWidget);
-    expect(find.bySemanticsLabel('План «Восстановление» — загружается'), findsOneWidget);
-    expect(find.text('Планы'), findsNothing);
+    expect(find.text('Загружаю план «Восстановление»…'), findsOneWidget);
     gate.complete();
     await switched;
     expect(r.c.plan.name, 'Восстановление');
+  });
+
+  test('S-LOADING bar crawls towards ~90% while the request runs, never reaches 100%', () {
+    final v = [for (final s in [0, 1, 3, 6, 10, 60]) crawlProgress(Duration(seconds: s))];
+    for (var i = 1; i < v.length; i++) {
+      expect(v[i], greaterThan(v[i - 1]));
+    }
+    expect(v[3], greaterThan(0.6)); // 6 s: most of the way
+    expect(v.last, lessThan(0.91));
+  });
+
+  testWidgets('silent sign-in that hangs ends on S-ERROR «Нет сети» (R-START-5), not an endless loading', (tester) async {
+    final r = await rig(start: false);
+    r.tokens.gate = Completer<void>().future; // never completes
+    final started = r.c.start();
+    await tester.pump();
+    expect(r.c.loadStatus, 'Вход в Google…');
+    await tester.pump(const Duration(seconds: 31));
+    await started;
+    expect(r.c.phase, Phase.error);
+    expect(r.c.startError, 'Нет сети');
   });
 
   testWidgets('S-ERROR network (R-START-5): reason, «Повторить» → bootstrap again', (tester) async {

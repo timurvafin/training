@@ -1,4 +1,5 @@
-// S-ERROR «Не загрузилось» (R-START-5, R-START-6, R-SYNC-3).
+// S-ERROR «Не загрузилось» (R-START-5, R-START-6, R-SYNC-3): the block sits at the optical centre
+// like S-LOADING (no jump between them), «Повторить» is pinned at the bottom.
 
 import 'package:flutter/cupertino.dart';
 
@@ -15,27 +16,28 @@ class ErrorScreen extends StatelessWidget {
     final c = controller;
     final network = c.startError == 'Нет сети';
     return FullScreen(
+      hero: true,
       footer: PrimaryButton(label: 'Повторить', icon: CupertinoIcons.arrow_clockwise, onPressed: c.start),
       children: [
         Semantics(
           liveRegion: true,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             network
-                ? const FullIcon(CupertinoIcons.wifi_slash, AppColors.warning)
-                : const FullIcon(CupertinoIcons.exclamationmark_triangle_fill, AppColors.danger),
+                ? const FullIcon(CupertinoIcons.wifi_slash, AppColors.warning, centered: true)
+                : const FullIcon(CupertinoIcons.exclamationmark_triangle_fill, AppColors.danger, centered: true),
             const SizedBox(height: AppSpace.s4),
-            const FullTitle('Не загрузилось'),
-            const SizedBox(height: AppSpace.s4),
-            FullText(network ? 'Нет сети. Проверь подключение и повтори.' : '${c.startError}.'),
+            const FullTitle('Не загрузилось', align: TextAlign.center),
+            const SizedBox(height: AppSpace.s2),
+            FullText(network ? 'Нет сети. Проверь подключение и повтори.' : '${c.startError}.', align: TextAlign.center),
           ]),
         ),
         if (c.hasSavedDraft)
-          Row(children: [
-            Icon(CupertinoIcons.checkmark_circle_fill, size: AppTouch.iconMd, color: AppColors.success.resolveFrom(context)),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(CupertinoIcons.checkmark_circle_fill, size: AppTouch.iconSm, color: AppColors.success.resolveFrom(context)),
             const SizedBox(width: AppSpace.s2),
-            Expanded(
+            Flexible(
               child: Text('Черновик сохранён на устройстве',
-                  style: AppText.callout.copyWith(color: AppColors.label.resolveFrom(context))),
+                  style: AppText.footnote.copyWith(color: AppColors.label.resolveFrom(context))),
             ),
           ]),
       ],
