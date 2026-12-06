@@ -26,10 +26,10 @@ flutter build ios --no-codesign --debug   # собирается и без на�
 
 Репозиторий публичный: URL веб-приложения и OAuth client ID в git не попадают. Авторизация — [ADR-0006](../app/docs/adr/0006-native-api-auth.md).
 
-1. **GCP.** В GCP-проекте Apps Script-скрипта (Apps Script → Project Settings → GCP project; у скрипта с проектом «по умолчанию» его консоль недоступна — сначала привязать стандартный GCP-проект):
-   - OAuth consent screen: тип External, статус Testing, свой Google-аккаунт — в Test users;
+1. **GCP.** Скрипт привязан к стандартному GCP-проекту (Apps Script → Project Settings → GCP project → Change project). У проекта «по умолчанию» консоль недоступна, OAuth-клиента в нём не создать. ID проекта хранится в `PRIVATE.md`.
+   - OAuth consent screen: тип **Internal** (аккаунт Google Workspace), без Test users и без 7-дневного отзыва входа;
      scopes `…/auth/spreadsheets`, `…/auth/drive`, `…/auth/userinfo.email`.
-     В статусе Testing Google отзывает вход раз в 7 дней — приложение попросит войти снова.
+     Почему Internal — ADR-0006.
    - Credentials → Create OAuth client ID → тип **iOS**, bundle id `ru.timurv.trainingTracker`.
      Из результата нужны **Client ID** (`123-abc.apps.googleusercontent.com`) и **iOS URL scheme** (`com.googleusercontent.apps.123-abc`).
 2. **`ios/Flutter/Secrets.xcconfig`** (в `.gitignore`, подключается из `Debug.xcconfig`/`Release.xcconfig` через `#include?`) —
