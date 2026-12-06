@@ -2,12 +2,21 @@
 // so the host can take `xcrun simctl io <id> screenshot` (see README «Демо-режим»).
 // No `_test` suffix: `flutter test integration_test` skips it (it only pauses).
 
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:training_tracker/app/controller.dart';
+import 'package:training_tracker/data/api.dart';
+import 'package:training_tracker/data/demo_backend.dart';
+import 'package:training_tracker/data/local_store.dart';
+import 'package:training_tracker/domain/session.dart';
 import 'package:training_tracker/main.dart';
+import 'package:training_tracker/platform/haptics.dart';
 
 const _prefix = String.fromEnvironment('SHOT_PREFIX');
 final _menu = find.bySemanticsLabel(RegExp(r'Сменить день или неделю$'));
@@ -35,11 +44,11 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
   }
 }
 
-Future<void> _shot(WidgetTester tester, String name) async {
+Future<void> _shot(WidgetTester tester, String name, {int holdSeconds = 3}) async {
   await tester.pump();
   // ignore: avoid_print
   print('SHOT:$_prefix$name');
-  await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
+  await tester.runAsync(() => Future<void>.delayed(Duration(seconds: holdSeconds)));
 }
 
 void main() {
@@ -47,6 +56,8 @@ void main() {
 
   testWidgets('screenshots', (tester) async {
     await (await SharedPreferences.getInstance()).clear();
+    await _startScreens(tester);
+    await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(await buildApp(demo: true, notifier: _Silent()));
     await _until(tester, find.textContaining('Завершена 24.09'));
     await _shot(tester, '07-readonly');
@@ -98,6 +109,35 @@ void main() {
     await _shot(tester, '11b-readonly-cardio');
     expect(find.byType(CupertinoTextField), findsNothing);
   });
+}
+
+/// S-LOADING (a request that never answers) and S-ERROR (no network, with a saved draft).
+Future<void> _startScreens(WidgetTester tester) async {
+  final store = await LocalStore.open();
+  App app(Future<http.Response> Function(http.Request) handle) {
+    final c = AppController(
+      api: ApiClient('https://demo/exec', DemoTokens(), client: MockClient(handle)),
+      store: store,
+      confirm: (_) async => true,
+      notifier: _Silent(),
+      haptics: const SystemHaptics(),
+    );
+    unawaited(c.start());
+    return App(controller: c);
+  }
+
+  await tester.pumpWidget(app((_) => Completer<http.Response>().future));
+  for (var i = 0; i < 30; i++) {
+    await tester.pump(const Duration(milliseconds: 100)); // the bar crawls for 3 s
+  }
+  await _shot(tester, '00-loading', holdSeconds: 8); // the marker reaches the host late on the first run
+
+  await store.saveDraft(const Session(sessionId: 's1', plan: 'fullbody', week: 'Неделя 3', day: 'День 1'));
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpWidget(app((_) => throw http.ClientException('offline')));
+  await _wait(tester);
+  await _shot(tester, '00b-error', holdSeconds: 8);
+  await store.clearDraft();
 }
 
 /// No permission alert over the app during the run.
