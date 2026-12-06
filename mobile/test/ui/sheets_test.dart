@@ -64,6 +64,22 @@ void main() {
       await tester.pump(const Duration(seconds: 1)); // draft debounce
     });
 
+    testWidgets('pulling the body down closes the sheet (R-FIN-2, HIG sheets)', (tester) async {
+      final r = await rig();
+      r.c.toggleDone(0, 1);
+      await pumpHost(tester, opener((ctx) => showFinishSheet(ctx, r.c)));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Как прошла в целом?'), const Offset(0, 40));
+      await tester.pumpAndSettle();
+      expect(find.text('Как прошла в целом?'), findsOneWidget); // short pull snaps back
+      await tester.drag(find.text('Как прошла в целом?'), const Offset(0, 300));
+      await tester.pumpAndSettle();
+      expect(find.text('Как прошла в целом?'), findsNothing);
+      expect(r.server.saved, isEmpty);
+      await tester.pump(const Duration(seconds: 1)); // draft debounce
+    });
+
     testWidgets('cardio uses the same sheet (R-CRD-2)', (tester) async {
       final r = await rig(prefs: {'last_week': 'Неделя 1', 'last_day': 'Кардио 1'});
       expect(r.c.session.cardio, isNotNull);

@@ -5,33 +5,46 @@ import 'package:flutter/cupertino.dart';
 import '../theme.dart';
 
 /// Centered column with a large title; scrolls instead of overflowing at large Dynamic Type.
+/// With a [footer] the column starts at the top and the footer is pinned above the bottom safe area
+/// (thumb zone, like «Отправить» of SH-FINISH).
 class FullScreen extends StatelessWidget {
-  const FullScreen({super.key, required this.children});
+  const FullScreen({super.key, required this.children, this.footer});
   final List<Widget> children;
+  final Widget? footer;
 
   @override
-  Widget build(BuildContext context) => CupertinoPageScaffold(
-        backgroundColor: AppColors.background.resolveFrom(context),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s6, vertical: AppSpace.s8),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: (box.maxHeight - 2 * AppSpace.s8).clamp(0, double.infinity)),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.s4), c],
-                    ],
-                  ),
-                ),
-              ),
+  Widget build(BuildContext context) {
+    final body = LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s6, vertical: AppSpace.s8),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: (box.maxHeight - 2 * AppSpace.s8).clamp(0, double.infinity)),
+          child: Align(
+            alignment: footer == null ? Alignment.center : Alignment.topCenter,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: AppSpace.s4), c],
+              ],
             ),
           ),
         ),
-      );
+      ),
+    );
+    final f = footer;
+    return CupertinoPageScaffold(
+      backgroundColor: AppColors.background.resolveFrom(context),
+      child: SafeArea(
+        child: f == null
+            ? body
+            : Column(children: [
+                Expanded(child: body),
+                Padding(padding: const EdgeInsets.fromLTRB(AppSpace.s6, 0, AppSpace.s6, AppSpace.s5), child: f),
+              ]),
+      ),
+    );
+  }
 }
 
 /// `largeTitle` bold, as the prototype's `h1`.

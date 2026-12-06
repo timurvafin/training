@@ -1,5 +1,6 @@
 // Frame of SH-FINISH / SH-SETTINGS on the system modal popup route (screens.md «HIG vs» item 5, tokens §6):
-// grabber, nav row, scrolling body; swipe down on grabber/nav = cancel; expandable = medium ↔ large.
+// grabber, nav row, scrolling body; swipe down on grabber/nav, or on the body at its top, = cancel;
+// expandable = medium ↔ large.
 
 import 'package:flutter/cupertino.dart';
 
@@ -62,6 +63,20 @@ class _SheetFrameState extends State<SheetFrame> {
     });
   }
 
+  /// HIG sheets: pulling the body down at its top drags the sheet like the grabber does. The body clamps,
+  /// so that pull arrives as overscroll; a fling inside a scrolled body does not close the sheet.
+  bool _onBodyScroll(ScrollNotification n) {
+    if (n.depth != 0) return false;
+    if (n is OverscrollNotification && n.dragDetails != null && n.overscroll < 0) {
+      setState(() => _drag -= n.overscroll);
+    } else if (n is ScrollUpdateNotification && n.dragDetails != null && _drag > 0) {
+      setState(() => _drag = (_drag + n.dragDetails!.delta.dy).clamp(0, double.infinity));
+    } else if (n is ScrollEndNotification && _drag > 0) {
+      _end(n.dragDetails ?? DragEndDetails(primaryVelocity: 0));
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
@@ -116,14 +131,18 @@ class _SheetFrameState extends State<SheetFrame> {
                 child: Column(children: [grabber, widget.nav]),
               ),
               Flexible(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(
-                    0,
-                    0,
-                    0,
-                    widget.footer == null ? mq.padding.bottom + AppSpace.s5 : AppSpace.s4,
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onBodyScroll,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+                    padding: EdgeInsets.fromLTRB(
+                      0,
+                      0,
+                      0,
+                      widget.footer == null ? mq.padding.bottom + AppSpace.s5 : AppSpace.s4,
+                    ),
+                    child: widget.body,
                   ),
-                  child: widget.body,
                 ),
               ),
               if (widget.footer != null)
