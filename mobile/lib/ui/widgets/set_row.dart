@@ -16,7 +16,7 @@ class Press extends StatefulWidget {
     required this.onTap,
     required this.child,
     this.label,
-    this.selected,
+    this.value,
     this.minSize = const Size(AppTouch.min, AppTouch.min),
   });
 
@@ -25,7 +25,9 @@ class Press extends StatefulWidget {
 
   /// Replaces the child's semantics when set.
   final String? label;
-  final bool? selected;
+
+  /// State for VoiceOver (label names the action, value the state).
+  final String? value;
   final Size minSize;
 
   @override
@@ -45,8 +47,8 @@ class _PressState extends State<Press> {
     return Semantics(
       button: true,
       enabled: enabled,
-      selected: widget.selected,
       label: widget.label,
+      value: widget.value,
       excludeSemantics: widget.label != null,
       onTap: widget.onTap,
       child: GestureDetector(
@@ -232,7 +234,7 @@ class _SetRowState extends State<SetRow> {
             muted: s.done,
             onPick: editable ? (v) => c.editSet(widget.ei, widget.si, rpe: v) : null,
           );
-    final check = _check(context, lbl, editable, ro);
+    final check = _check(context, editable, ro);
 
     const gap = SizedBox(width: AppSpace.s2);
     final Widget content = wrapped
@@ -446,7 +448,7 @@ class _SetRowState extends State<SetRow> {
   }
 
   /// R-SET-8 / decision 11: toggle button, filled check + muted values (not colour only).
-  Widget _check(BuildContext context, String lbl, bool editable, bool ro) {
+  Widget _check(BuildContext context, bool editable, bool ro) {
     final done = ro || widget.set.done;
     final icon = Icon(
       done ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
@@ -456,8 +458,9 @@ class _SetRowState extends State<SetRow> {
     if (ro) return ExcludeSemantics(child: SizedBox(width: AppTouch.primary, height: AppTouch.primary, child: icon));
     return Press(
       onTap: editable ? () => c.toggleDone(widget.ei, widget.si) : null,
-      label: '$lbl выполнен',
-      selected: done,
+      // HIG: label is the action, value is the state.
+      label: widget.number == null ? 'Отметить разминку' : 'Отметить подход ${widget.number}',
+      value: done ? 'выполнен' : 'не выполнен',
       minSize: const Size(AppTouch.primary, AppTouch.primary),
       child: SizedBox(width: AppTouch.primary, height: AppTouch.primary, child: icon),
     );

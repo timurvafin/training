@@ -176,7 +176,7 @@ void main() {
     final c = await _controller();
     await _pump(tester, c);
 
-    await tester.tap(find.bySemanticsLabel('Подход 1 выполнен').first);
+    await tester.tap(find.bySemanticsLabel('Отметить подход 1').first);
     await _settle(tester);
     expect(c.timer, isNotNull);
     expect(find.text('Пропустить'), findsOneWidget);
@@ -192,6 +192,19 @@ void main() {
     await _reveal(tester, _finish);
     expect(_pressOf(tester, _finish).onTap, isNotNull);
     expect(find.text(_hint), findsNothing);
+  });
+
+  testWidgets('✓ semantics: label is the action, value is the state', (tester) async {
+    final c = await _controller();
+    await _pump(tester, c);
+    final check = find.bySemanticsLabel('Отметить подход 1').first;
+    expect(tester.getSemantics(check), isSemantics(label: 'Отметить подход 1', value: 'не выполнен', isButton: true));
+
+    await tester.tap(check);
+    await _settle(tester);
+    expect(tester.getSemantics(check), isSemantics(label: 'Отметить подход 1', value: 'выполнен'));
+    c.timerDismiss();
+    await _settle(tester);
   });
 
   testWidgets('tap on # turns the set into a warm-up and back', (tester) async {
@@ -287,7 +300,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     final c = await _controller();
     await _pump(tester, c);
-    await tester.tap(find.bySemanticsLabel('Подход 1 выполнен').first);
+    await tester.tap(find.bySemanticsLabel('Отметить подход 1').first);
     await _settle(tester);
     final skip = find.ancestor(of: find.text('Пропустить'), matching: find.byType(Container)).first;
     final deco = tester.widget<Container>(skip).decoration! as ShapeDecoration;
@@ -335,7 +348,7 @@ void main() {
       expect(next, findsOneWidget);
       expect(rowDeco(tester, 'Подход 1, следующий').color!.toARGB32(), AppColors.focusNext.color.toARGB32());
 
-      await tester.tap(find.bySemanticsLabel('Подход 1 выполнен').first);
+      await tester.tap(find.bySemanticsLabel('Отметить подход 1').first);
       await _settle(tester);
       expect(rowDeco(tester, 'Подход 1, выполнен').color, isNull);
       expect(find.bySemanticsLabel('Подход 2, следующий'), findsOneWidget);
@@ -345,13 +358,13 @@ void main() {
       // Next pending set: the warm-up of the same exercise, so no exercise name.
       expect(find.text('Дальше: разминка · 10×11 кг', findRichText: true), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('Подход 2 выполнен').first);
+      await tester.tap(find.bySemanticsLabel('Отметить подход 2').first);
       await _settle(tester);
       expect(find.text('2 из 2'), findsOneWidget);
       expect(find.byIcon(CupertinoIcons.checkmark_circle_fill), findsWidgets);
       expect(find.text('Дальше: разминка · 10×11 кг', findRichText: true), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('Разминка выполнен').first);
+      await tester.tap(find.bySemanticsLabel('Отметить разминку').first);
       await _settle(tester);
       expect(find.text('Дальше: Планка · подход 1 · 30×тонк', findRichText: true), findsOneWidget);
       c.timerDismiss();
@@ -385,7 +398,7 @@ void main() {
   testWidgets('keyboard up: bar «↑ ↓ Готово» moves between fields, the dock is one line', (tester) async {
     final c = await _controller();
     await _pump(tester, c);
-    await tester.tap(find.bySemanticsLabel('Подход 1 выполнен').first);
+    await tester.tap(find.bySemanticsLabel('Отметить подход 1').first);
     await _settle(tester);
     expect(find.text('−15'), findsOneWidget);
 
@@ -424,7 +437,7 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // Dock on top of long rows.
-        final check = find.bySemanticsLabel('Подход 1 выполнен').first;
+        final check = find.bySemanticsLabel('Отметить подход 1').first;
         await _reveal(tester, check);
         await tester.tap(check);
         await _settle(tester);
