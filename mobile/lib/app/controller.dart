@@ -437,7 +437,11 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     final turningOn = !_session.exercises[ei].sets[si].done;
     _edit(_session.toggleDone(ei, si, now()));
     haptics.tap();
-    if (turningOn) _startTimer(ei, si); // R-SET-8, R-TMR-8
+    if (turningOn) {
+      _startTimer(ei, si); // R-SET-8, R-TMR-8
+    } else if (_timer?.exerciseIndex == ei && _timer?.setIndex == si) {
+      timerDismiss(); // R-TMR-11: un-✓ of the set that started the rest
+    }
   }
 
   void toggleWarmup(int ei, int si) {

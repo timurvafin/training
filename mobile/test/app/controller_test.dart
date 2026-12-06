@@ -600,6 +600,19 @@ void main() {
     expect(a.shown, isNull);
   });
 
+  test('R-SET-8, R-TMR-11: un-✓ of the set that started the rest stops it; an earlier set does not', () async {
+    final r = await rig(prefs: {'last_week': 'Неделя 1'});
+    final c = r.c;
+    c.toggleDone(0, 0);
+    c.toggleDone(0, 1);
+    c.toggleDone(0, 0); // earlier set → timer keeps running
+    expect(c.timer!.setIndex, 1);
+    c.toggleDone(0, 1);
+    expect(c.timer, isNull);
+    expect(r.notifier.log.last, 'cancel');
+    expect(r.activity.log.last, 'end');
+  });
+
   test('R-TMR-3: muted → no signal and no notification', () async {
     final r = await rig(prefs: {'last_week': 'Неделя 1'});
     await r.c.setMuted(true);
