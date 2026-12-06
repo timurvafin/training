@@ -55,13 +55,13 @@
 
 > Строка «Нет сети — черновик сохраняется» по событию `connectivity_plus` (2.15).
 
-- [ ] Добавить `connectivity_plus` в `mobile/pubspec.yaml` и обновить `pubspec.lock` через `mac.sh flutter pub get`
-- [ ] Добавить поток состояния сети в `mobile/lib/platform/network.dart` на `connectivity_plus`
-- [ ] Принять поток в `AppController`, добавить `SyncKind.offlineDraft` и строку в геттер `sync`
-- [ ] Показать строку `offlineDraft` в `SyncLineView` иконкой `wifi_slash` вторичным цветом
-- [ ] Передать реальный поток в `buildApp` (`mobile/lib/main.dart`)
-- [ ] Добавить smoke-тест: нет сети → строка видна, сеть вернулась → строки нет (`mobile/test/app/controller_test.dart`)
-- [ ] Записать правило в `app/SPEC.md` (R-SYNC-1)
+- [x] Добавить `connectivity_plus` в `mobile/pubspec.yaml` и обновить `pubspec.lock` через `mac.sh flutter pub get`
+- [x] Добавить поток состояния сети в `mobile/lib/platform/network.dart` на `connectivity_plus`
+- [x] Принять поток в `AppController`, добавить `SyncKind.offlineDraft` и строку в геттер `sync`
+- [x] Показать строку `offlineDraft` в `SyncLineView` иконкой `wifi_slash` вторичным цветом
+- [x] Передать реальный поток в `buildApp` (`mobile/lib/main.dart`)
+- [x] Добавить smoke-тест: нет сети → строка видна, сеть вернулась → строки нет (`mobile/test/app/controller_test.dart`)
+- [x] Записать правило в `app/SPEC.md` (R-SYNC-1)
 
 **Ресурсы:** `mobile/lib/app/controller.dart`, `mobile/lib/ui/widgets/sync_line.dart`, `mobile/lib/main.dart`
 

@@ -45,7 +45,7 @@ abstract interface class Haptics {
 enum Phase { loading, error, signIn, noPlan, ready }
 
 /// C-SYNC states (R-SYNC-1…4).
-enum SyncKind { hidden, sending, sent, offline, rejected, auth, error, hint, staleDraft }
+enum SyncKind { hidden, sending, sent, offline, rejected, auth, error, hint, staleDraft, offlineDraft }
 
 class SyncLine {
   const SyncLine(this.kind, [this.text = '']);
@@ -91,7 +91,14 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     DateTime Function()? now,
     this.saveDelay = const Duration(milliseconds: 300),
     this.retryEvery = const Duration(seconds: 30),
-  }) : now = now ?? DateTime.now;
+    Stream<bool>? network,
+  }) : now = now ?? DateTime.now {
+    _networkSub = network?.listen((online) {
+      if (_offline == !online) return;
+      _offline = !online;
+      _notify();
+    }, onError: (Object _) {});
+  }
 
   final ApiClient api;
   final LocalStore store;
@@ -127,6 +134,8 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   bool _foreground = true;
   Timer? _saveTimer;
   Timer? _retryTimer;
+  StreamSubscription<bool>? _networkSub;
+  bool _offline = false;
   bool _disposed = false;
 
   // ---- read side ----
@@ -186,9 +195,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get justSent => _justSent;
 
-  /// C-SYNC (R-SYNC-4: sending > error > hint).
+  /// C-SYNC (R-SYNC-4: sending > error > hint); the offline status of the draft (R-SYNC-1) goes before the hint.
   SyncLine get sync {
     if (_msg case final m?) return m;
+    if (_offline && editable && !nothingPlanned) return const SyncLine(SyncKind.offlineDraft, 'Нет сети — черновик сохраняется');
     final c = _session.cardio;
     if (editable && c != null && c.duration.isEmpty) return const SyncLine(SyncKind.hint, 'Укажи длительность, чтобы завершить');
     return SyncLine.hidden;
@@ -657,6 +667,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _disposed = true;
     _saveTimer?.cancel();
     _retryTimer?.cancel();
+    unawaited(_networkSub?.cancel());
     super.dispose();
   }
 

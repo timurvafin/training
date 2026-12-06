@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -116,6 +118,7 @@ class Rig {
   final LocalStore store;
   final notifier = FakeNotifier();
   final haptics = FakeHaptics();
+  final network = StreamController<bool>.broadcast();
   final asked = <Confirm>[];
   bool answer = true;
 
@@ -126,6 +129,7 @@ class Rig {
     haptics: haptics,
     now: () => clock,
     retryEvery: retryEvery,
+    network: network.stream,
     confirm: (k) async {
       asked.add(k);
       return answer;
@@ -369,6 +373,20 @@ void main() {
     await api.saveSession(sessionPayload(s)); // server already has it
     await r.c.finish(7);
     expect(r.c.sync.kind, SyncKind.sent);
+  });
+
+  test('R-SYNC-1: offline while editing → «Нет сети — черновик сохраняется»; back online → hidden', () async {
+    final r = await rig();
+    final c = r.c;
+    expect(c.sync.kind, SyncKind.hidden);
+    r.network.add(false);
+    await pumpEventQueue();
+    expect(c.sync.kind, SyncKind.offlineDraft);
+    expect(c.sync.text, 'Нет сети — черновик сохраняется');
+    expect(c.sync.canRetry, isFalse);
+    r.network.add(true);
+    await pumpEventQueue();
+    expect(c.sync.kind, SyncKind.hidden);
   });
 
   test('R-SEL-2: guard refused → nothing changes; consent → draft deleted, day switched', () async {

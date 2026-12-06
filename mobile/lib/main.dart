@@ -9,6 +9,7 @@ import 'data/auth.dart';
 import 'data/demo_backend.dart';
 import 'data/local_store.dart';
 import 'platform/haptics.dart';
+import 'platform/network.dart';
 import 'platform/rest_notifier.dart';
 import 'ui/confirm.dart';
 import 'ui/day_screen.dart';
@@ -35,6 +36,7 @@ Future<Widget> buildApp({bool demo = false, RestNotifier? notifier}) async {
     confirm: confirmer(navigator),
     notifier: notifier ?? LocalRestNotifier(),
     haptics: const SystemHaptics(),
+    network: networkStatus(),
   );
   WidgetsBinding.instance.addObserver(controller);
   unawaited(controller.start());

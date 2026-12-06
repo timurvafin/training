@@ -21,6 +21,8 @@ class SyncLineView extends StatelessWidget {
       SyncKind.offline => (CupertinoIcons.wifi_slash, AppColors.warning),
       SyncKind.hint => (CupertinoIcons.lightbulb_fill, AppColors.secondaryLabel),
       SyncKind.staleDraft => (CupertinoIcons.exclamationmark_triangle_fill, AppColors.warning),
+      // Unobtrusive: the draft is safe, nothing to do yet (R-SYNC-1).
+      SyncKind.offlineDraft => (CupertinoIcons.wifi_slash, AppColors.secondaryLabel),
       _ => (CupertinoIcons.exclamationmark_triangle_fill, AppColors.danger),
     };
     final c = col(context, color);
