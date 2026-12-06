@@ -55,7 +55,7 @@ void main() {
     await _tap(tester, find.bySemanticsLabel(RegExp(r'^День 2')));
     await _shot(tester, '01-day');
 
-    await _tap(tester, find.bySemanticsLabel('Подход 1 выполнен').first);
+    await _tap(tester, find.bySemanticsLabel('Отметить подход 1').first);
     await _shot(tester, '02-timer');
 
     // Soft keyboard (the simulator's hardware keyboard must be off): one-line dock + bar «↑ ↓ Готово».

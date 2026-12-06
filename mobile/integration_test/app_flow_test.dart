@@ -50,7 +50,7 @@ void main() {
     await _until(tester, find.text('Румынская тяга'));
     await tester.enterText(find.byType(CupertinoTextField).first, '14'); // reps of the first set
     await tester.pump();
-    await _tap(tester, find.bySemanticsLabel('Подход 1 выполнен').first);
+    await _tap(tester, find.bySemanticsLabel('Отметить подход 1').first);
 
     await _until(tester, find.text('Пропустить'));
     expect(find.text('Разминка плеч резинкой · подход 1'), findsOneWidget);

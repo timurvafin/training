@@ -69,12 +69,14 @@
 
 > Прогнать тесты и analyze, завести карточку «Зал», закоммитить, отчитаться в #368.
 
-- [ ] Прогнать `mobile/scripts/mac.sh test` и `mobile/scripts/mac.sh analyze`
-- [ ] Прогнать `mobile/scripts/mac.sh build`, чтобы проверить сборку iOS с новым плагином
-- [ ] Проверить, что `integration_test/screenshots.dart` и `app_flow_test.dart` компилируются с правками
-- [ ] Создать карточку «Зал» (цвет плановых значений, рамки полей) в Waiting доски Training app с тегом `training-app`
-- [ ] Закоммитить правки по фазам, проверив `git diff --cached` на ID и секреты
+- [x] Прогнать `mobile/scripts/mac.sh test` и `mobile/scripts/mac.sh analyze`
+- [x] Прогнать `mobile/scripts/mac.sh build`, чтобы проверить сборку iOS с новым плагином
+- [x] Проверить, что `integration_test/screenshots.dart` и `app_flow_test.dart` компилируются с правками
+- [x] Создать карточку «Зал» (цвет плановых значений, рамки полей) в Waiting доски Training app с тегом `training-app`
+- [x] Закоммитить правки по фазам, проверив `git diff --cached` на ID и секреты
 - [ ] Написать итог комментарием в карточку #368
+
+> Отклонение: `integration_test/app_flow_test.dart` и `screenshots.dart` искали старую подпись «Подход 1 выполнен» (сломано e875a73, не этим планом); заменено на «Отметить подход 1», оба прогона на симуляторе зелёные. Карточка «Зал» — #370.
 
 **Ресурсы:** `mobile/scripts/mac.sh`, `knowledge/agents/issue-tracker.md` хаба
 
