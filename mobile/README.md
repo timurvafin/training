@@ -21,6 +21,7 @@ flutter build ios --no-codesign --debug   # собирается и без на�
    ```
    `flutter devices` — id телефона. Первый запуск: на iPhone Настройки → Основные → VPN и управление устройством → доверять разработчику.
 4. Уведомления: разрешить при первом таймере. Time Sensitive требует платного Apple Developer (capability в Xcode), без неё уведомление приходит как обычное.
+5. Live Activity таймера отдыха (R-TMR-10) — расширение `ios/RestTimerWidget` (WidgetKit, iOS 16.2+), канал `ru.timurv.trainingTracker/rest_activity` (`ios/Runner/RestActivityPlugin.swift` ↔ `lib/platform/rest_activity.dart`). App Group не нужна: всё состояние идёт в аргументах вызова. С Personal Team расширение подписывается автоматически (provisioning создаётся при сборке). Сборка с подписью — только в GUI-сессии Mac: по SSH `codesign` падает с errSecInternalComponent.
 
 ## Настройка API
 
