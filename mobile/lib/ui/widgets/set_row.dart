@@ -234,14 +234,19 @@ class _SetRowState extends State<SetRow> {
             muted: s.done,
             onPick: editable ? (v) => c.editSet(widget.ei, widget.si, rpe: v) : null,
           );
-    final check = _check(context, editable, ro);
+    // Review 2026-12-06 (audit 2.14): the fact holds only done sets (R-RO-1), so read-only has no ✓ column.
+    final check = ro ? null : _check(context, editable);
 
     const gap = SizedBox(width: AppSpace.s2);
     final Widget content = wrapped
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(children: [Expanded(child: Align(alignment: Alignment.centerLeft, child: badge)), rpe, gap, check]),
+              Row(children: [
+                Expanded(child: Align(alignment: Alignment.centerLeft, child: badge)),
+                rpe,
+                if (check != null) ...[gap, check],
+              ]),
               const SizedBox(height: AppSpace.s2),
               // Equal field heights: a text weight uses a smaller font than the reps (labels stay on one line).
               IntrinsicHeight(
@@ -265,8 +270,10 @@ class _SetRowState extends State<SetRow> {
               Expanded(flex: 13, child: weight),
               gap,
               SizedBox(width: 48, child: rpe),
-              gap,
-              SizedBox(width: AppTouch.primary + 4, child: Align(alignment: Alignment.centerRight, child: check)),
+              if (check != null) ...[
+                gap,
+                SizedBox(width: AppTouch.primary + 4, child: Align(alignment: Alignment.centerRight, child: check)),
+              ],
             ],
           );
 
@@ -448,14 +455,13 @@ class _SetRowState extends State<SetRow> {
   }
 
   /// R-SET-8 / decision 11: toggle button, filled check + muted values (not colour only).
-  Widget _check(BuildContext context, bool editable, bool ro) {
-    final done = ro || widget.set.done;
+  Widget _check(BuildContext context, bool editable) {
+    final done = widget.set.done;
     final icon = Icon(
       done ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
       size: 30,
       color: col(context, done ? AppColors.success : AppColors.controlBorder),
     );
-    if (ro) return ExcludeSemantics(child: SizedBox(width: AppTouch.primary, height: AppTouch.primary, child: icon));
     return Press(
       onTap: editable ? () => c.toggleDone(widget.ei, widget.si) : null,
       // HIG: label is the action, value is the state.

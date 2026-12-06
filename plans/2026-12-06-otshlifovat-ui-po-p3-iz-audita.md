@@ -41,13 +41,13 @@
 
 > Read-only без колонки ✓ (2.14), чип «+ разм. ✓», контурный ⚙, непрозрачная шапка при «Увеличить контраст».
 
-- [ ] Убрать колонку ✓ из read-only строк и заголовка колонок в `set_row.dart` и `exercise_card.dart`
-- [ ] Пересчитать ширину колонок без ✓ в `needsWrap` (`exercise_card.dart`)
-- [ ] Добавить суффикс «+ разм. ✓» в чип счётчика и в его подпись VoiceOver
-- [ ] Заменить ⚙ на `CupertinoIcons.gear_alt` в `day_screen.dart` и строку в `mobile/docs/design/tokens.md` §8
-- [ ] Сделать шапку `_EdgeBar` непрозрачной без блюра при `MediaQuery.highContrastOf` в `day_screen.dart`
-- [ ] Добавить smoke-тест чипа разминки и read-only без ✓ (`mobile/test/ui/day_screen_test.dart`)
-- [ ] Записать правила в `app/SPEC.md` (§3, R-SET-2, R-RO-1)
+- [x] Убрать колонку ✓ из read-only строк и заголовка колонок в `set_row.dart` и `exercise_card.dart`
+- [x] Пересчитать ширину колонок без ✓ в `needsWrap` (`exercise_card.dart`)
+- [x] Добавить суффикс «+ разм. ✓» в чип счётчика и в его подпись VoiceOver
+- [x] Заменить ⚙ на `CupertinoIcons.gear_alt` в `day_screen.dart` и строку в `mobile/docs/design/tokens.md` §8
+- [x] Сделать шапку `_EdgeBar` непрозрачной без блюра при `MediaQuery.highContrastOf` в `day_screen.dart`
+- [x] Добавить smoke-тест чипа разминки и read-only без ✓ (`mobile/test/ui/day_screen_test.dart`)
+- [x] Записать правила в `app/SPEC.md` (§3, R-SET-2, R-RO-1)
 
 **Ресурсы:** `mobile/lib/ui/widgets/`, `mobile/lib/ui/day_screen.dart`, `mobile/docs/design/tokens.md`
 

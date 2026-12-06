@@ -64,14 +64,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     style: AppText.footnote.copyWith(color: secondary),
                     textAlign: TextAlign.center,
                     maxLines: 1,
-                    child: const Row(children: [
-                      SizedBox(width: 44 + AppSpace.s2),
-                      Expanded(flex: 10, child: Text('Повт')),
-                      SizedBox(width: AppSpace.s2),
-                      Expanded(flex: 13, child: Text('Вес')),
-                      SizedBox(width: AppSpace.s2),
-                      SizedBox(width: 48, child: Text('RPE')),
-                      SizedBox(width: AppSpace.s2 + AppTouch.primary + 4),
+                    child: Row(children: [
+                      const SizedBox(width: 44 + AppSpace.s2),
+                      const Expanded(flex: 10, child: Text('Повт')),
+                      const SizedBox(width: AppSpace.s2),
+                      const Expanded(flex: 13, child: Text('Вес')),
+                      const SizedBox(width: AppSpace.s2),
+                      const SizedBox(width: 48, child: Text('RPE')),
+                      if (!ro) const SizedBox(width: AppSpace.s2 + AppTouch.primary + 4), // ✓ column
                     ]),
                   ),
                 ),
@@ -115,13 +115,16 @@ class _ExerciseCardState extends State<ExerciseCard> {
   }
 
   /// R-SET-2 as a chip «0 из 3» (review 2026-09-27): all done — success on doneBackground with ✓;
-  /// read-only — a neutral chip with the count of working sets.
+  /// warm-ups all done, working sets not — «0 из 3 + разм. ✓» (audit 2026-12-06, the count looks
+  /// contradicted by the ✓ of the warm-up row); read-only — a neutral chip with the count of working sets.
   Widget _counter(BuildContext context) {
     final (:done, :total) = widget.exercise.workingCount;
     final ro = widget.readonly;
     final all = !ro && total > 0 && done == total;
+    final warmups = widget.exercise.sets.where((s) => s.isWarmup);
+    final warmed = !ro && !all && warmups.isNotEmpty && warmups.every((s) => s.done);
     final color = col(context, all ? AppColors.success : AppColors.secondaryLabel);
-    final text = ro ? '$total ${total == 1 ? 'рабочий' : 'рабочих'}' : '$done из $total';
+    final text = ro ? '$total ${total == 1 ? 'рабочий' : 'рабочих'}' : '$done из $total${warmed ? ' + разм. ✓' : ''}';
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s2, vertical: 2),
       decoration: ShapeDecoration(
@@ -142,7 +145,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
       ),
     );
     if (ro) return chip;
-    return Semantics(label: 'Выполнено $done из $total рабочих', excludeSemantics: true, child: chip);
+    return Semantics(
+      label: 'Выполнено $done из $total рабочих${warmed ? ', разминка выполнена' : ''}',
+      excludeSemantics: true,
+      child: chip,
+    );
   }
 
   /// Decision 14: one line, tap expands.
@@ -217,8 +224,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
 bool needsWrap(BuildContext context, double width, List<SetEntry> sets, {required bool editable}) {
   final scaler = MediaQuery.textScalerOf(context);
   if (scaler.scale(17) / 17 > 1.35) return true;
-  // Card padding, number, RPE, ✓ and four gaps (SetRow one-line layout).
-  final avail = width - 2 * AppSpace.s4 - 44 - 48 - (AppTouch.primary + 4) - 4 * AppSpace.s2;
+  // Card padding, number, RPE, three gaps and, when editable, ✓ with its gap (SetRow one-line layout).
+  final check = editable ? AppTouch.primary + 4 + AppSpace.s2 : 0.0;
+  final avail = width - 2 * AppSpace.s4 - 44 - 48 - check - 3 * AppSpace.s2;
   final repsCol = avail * 10 / 23 - 2 * AppSpace.s1 - 2;
   final weightCol = avail * 13 / 23 - 2 * AppSpace.s1 - 2;
   double w(String text, TextStyle style) =>

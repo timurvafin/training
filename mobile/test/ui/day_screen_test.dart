@@ -277,6 +277,8 @@ void main() {
     expect(find.byType(CupertinoTextField), findsNothing);
     expect(find.text('1 рабочий'), findsOneWidget);
     expect(_finish, findsNothing);
+    // Audit 2.14: the fact holds only done sets, so no ✓ column.
+    expect(find.descendant(of: find.byType(SetRow), matching: find.byIcon(CupertinoIcons.checkmark_circle_fill)), findsNothing);
 
     await tester.tap(find.text('Начать заново'));
     await _settle(tester);
@@ -378,6 +380,27 @@ void main() {
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
       await _settle(tester);
       expect(tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled, isTrue);
+    });
+
+    testWidgets('Increase Contrast: the scrolled top is opaque, without the blur', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(highContrast: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final c = await _controller();
+      await _pump(tester, c);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+      await _settle(tester);
+      expect(tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled, isFalse);
+    });
+
+    testWidgets('warm-up done, working sets not: chip «0 из 2 + разм. ✓»', (tester) async {
+      final c = await _controller();
+      await _pump(tester, c);
+      await tester.tap(find.bySemanticsLabel('Отметить разминку').first);
+      await _settle(tester);
+      expect(find.text('0 из 2 + разм. ✓'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Выполнено 0 из 2 рабочих, разминка выполнена')), findsOneWidget);
+      c.timerDismiss();
+      await _settle(tester);
     });
 
     testWidgets('dark: ✓ chip on doneBackground', (tester) async {

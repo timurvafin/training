@@ -212,13 +212,13 @@ Haptics: `HapticFeedback.lightImpact` на ✓, `mediumImpact` на оконча
 
 ## 8. Иконки (SF Symbols)
 
-Один стиль: `.fill` для состояний и иконок-кнопок, outline — не смешиваем на одном уровне. Эмодзи в UI не используются
+Один стиль: `.fill` для состояний и иконок-кнопок, outline — не смешиваем на одном уровне. Исключение — кнопки панели (⚙ в шапке): контурные, как системные bar buttons (HIG; аудит 2026-12-06). Эмодзи в UI не используются
 (🔥, 💡, ✓ из веб-версии заменяются символами). Иконка-кнопка без текста получает `Semantics(label: …)`.
 
 | Действие / состояние | SF Symbol | Кандидат в `CupertinoIcons` |
 |---|---|---|
 | Завершить тренировку (флаг) | `flag.checkered` (или `flag.fill`) | `flag_fill` |
-| Настройки | `gearshape.fill` | `gear_alt_fill` |
+| Настройки | `gearshape` | `gear_alt` |
 | Подход выполнен | `checkmark.circle.fill` (пусто — `circle`) | `checkmark_circle_fill` / `circle` |
 | Разминка | `flame.fill` | `flame_fill` |
 | Заметка тренера | `lightbulb.fill` | `lightbulb_fill` |

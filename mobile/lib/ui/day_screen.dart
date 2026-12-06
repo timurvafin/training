@@ -102,7 +102,7 @@ class DayScreen extends StatelessWidget {
                     Press(
                       onTap: () => showSettingsSheet(context, c),
                       label: 'Настройки',
-                      child: Icon(CupertinoIcons.gear_alt_fill, size: AppTouch.iconMd, color: col(context, AppColors.accent)),
+                      child: Icon(CupertinoIcons.gear_alt, size: AppTouch.iconMd, color: col(context, AppColors.accent)),
                     ),
                   ]),
                 ),
@@ -257,7 +257,8 @@ class DayScreen extends StatelessWidget {
 
 /// Scroll edge appearance (HIG navigation bars): over the top of the feed the bar is clear, without a line;
 /// once the feed scrolls under it — bar material over a blur and a hairline. [progress] (0…1) is drawn
-/// as a thin line on the bottom edge instead of the hairline.
+/// as a thin line on the bottom edge instead of the hairline. Increase Contrast: opaque surfaceElevated without
+/// the blur — Flutter has no Reduce Transparency flag, highContrast is the nearest one it exposes.
 class _EdgeBar extends StatefulWidget {
   const _EdgeBar({required this.child, this.progress});
   final Widget child;
@@ -303,7 +304,8 @@ class _EdgeBarState extends State<_EdgeBar> {
 
   @override
   Widget build(BuildContext context) {
-    final bar = col(context, AppColors.bar);
+    final opaque = MediaQuery.highContrastOf(context);
+    final bar = col(context, opaque ? AppColors.surfaceElevated : AppColors.bar);
     final progress = widget.progress;
     final edge = progress == null
         ? Container(height: 0.5, color: _under ? col(context, AppColors.separator) : null)
@@ -322,7 +324,7 @@ class _EdgeBarState extends State<_EdgeBar> {
           );
     return ClipRect(
       child: BackdropFilter(
-        enabled: _under,
+        enabled: _under && !opaque,
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
