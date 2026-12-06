@@ -49,11 +49,13 @@
 
 > Полноценный вид для экрана блокировки и Dynamic Island по HIG, канал `start/update/end`.
 
-- [ ] Расширить `ContentState`: упражнение, `endsAt`, `total`, `pausedLeft`; атрибуты — название дня/упражнения.
-- [ ] Сделать вид экрана блокировки: упражнение, крупный отсчёт, полоса прогресса, состояние паузы, переотдых через `isStale`.
-- [ ] Сделать Dynamic Island: compact (иконка + отсчёт), minimal (отсчёт), expanded (упражнение, отсчёт, полоса).
-- [ ] Сделать канал `ru.timurv.trainingTracker/rest_activity` в `AppDelegate.swift`: `start` (заменяет текущую), `update`, `end`, `endAll`; без iOS 16.1 и при выключенных Live Activities — тихо ничего.
-- [ ] Проверить сборку без подписи: `mobile/scripts/mac.sh build`.
+- [x] Расширить `ContentState`: упражнение, `endsAt`, `total`, `pausedLeft`; атрибуты — название дня/упражнения.
+- [x] Сделать вид экрана блокировки: упражнение, крупный отсчёт, полоса прогресса, состояние паузы, переотдых через `isStale`.
+- [x] Сделать Dynamic Island: compact (иконка + отсчёт), minimal (отсчёт), expanded (упражнение, отсчёт, полоса).
+- [x] Сделать канал `ru.timurv.trainingTracker/rest_activity` в `AppDelegate.swift`: `start` (заменяет текущую), `update`, `end`, `endAll`; без iOS 16.1 и при выключенных Live Activities — тихо ничего.
+- [x] Проверить сборку без подписи: `mobile/scripts/mac.sh build`.
+
+> Заметка: код фазы написан в фазе 1. `ContentState` = упражнение, `start`/`end` интервала, `pausedAt`; атрибуты пустые — всё меняется по ходу. `mac.sh build` зелёный.
 
 **Ресурсы:** `mobile/ios/RestTimerWidget/`, `mobile/ios/Runner/RestActivityAttributes.swift`, HIG live-activities
 
@@ -61,11 +63,13 @@
 
 > Контроллер ведёт Live Activity в тех же точках, что уведомление.
 
-- [ ] Добавить интерфейс `RestActivity` (`show(RestTimer)`, `end()`) и реализацию `ChannelRestActivity` в `mobile/lib/platform/rest_activity.dart`.
-- [ ] Передать `RestActivity` в `AppController` (необязательный параметр, по умолчанию — пустая реализация) и создать реальную в `main.dart`.
-- [ ] Вызывать `show` при старте, −15/+15, паузе/продолжении и восстановлении черновика; `end` — в `_resetTimer` и при отмене восстановления; `endAll` при запуске без таймера.
-- [ ] Написать smoke-тест контроллера с фейком `RestActivity`: старт → show, +15 → show с новым `endsAt`, «Пропустить» → end.
-- [ ] Прогнать `mobile/scripts/mac.sh test` и `mobile/scripts/mac.sh analyze`.
+- [x] Добавить интерфейс `RestActivity` (`show(RestTimer)`, `end()`) и реализацию `ChannelRestActivity` в `mobile/lib/platform/rest_activity.dart`.
+- [x] Передать `RestActivity` в `AppController` (необязательный параметр, по умолчанию — пустая реализация) и создать реальную в `main.dart`.
+- [x] Вызывать `show` при старте, −15/+15, паузе/продолжении и восстановлении черновика; `end` — в `_resetTimer` и при отмене восстановления; `endAll` при запуске без таймера.
+- [x] Написать smoke-тест контроллера с фейком `RestActivity`: старт → show, +15 → show с новым `endsAt`, «Пропустить» → end.
+- [x] Прогнать `mobile/scripts/mac.sh test` и `mobile/scripts/mac.sh analyze`.
+
+> Заметка: интерфейс `RestActivity` и `NoRestActivity` лежат в `controller.dart` рядом с `RestNotifier`. `show` идёт из `_reschedule` (старт, ±15, пауза, ⚙) и восстановления, `end` — из `_resetTimer` и при запуске без таймера. Вызовы канала идут строго по очереди. Тесты: 164 зелёных, analyze без замечаний.
 
 **Ресурсы:** `mobile/lib/app/controller.dart`, `mobile/lib/main.dart`, `mobile/test/`
 

@@ -26,6 +26,24 @@ abstract interface class RestNotifier {
   Future<void> cancel();
 }
 
+/// Rest timer Live Activity: countdown on the lock screen and in the Dynamic Island (R-TMR-10).
+abstract interface class RestActivity {
+  /// Starts the one activity or updates it to [timer] (running or paused).
+  Future<void> show(RestTimer timer);
+
+  /// Ends every activity of the app.
+  Future<void> end();
+}
+
+/// No Live Activity: tests and platforms without it.
+class NoRestActivity implements RestActivity {
+  const NoRestActivity();
+  @override
+  Future<void> show(RestTimer timer) async {}
+  @override
+  Future<void> end() async {}
+}
+
 /// R-SET-UI-3.
 abstract interface class Haptics {
   /// ✓ of a set — light impact.
@@ -88,6 +106,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     required this.confirm,
     required this.notifier,
     required this.haptics,
+    this.activity = const NoRestActivity(),
     DateTime Function()? now,
     this.saveDelay = const Duration(milliseconds: 300),
     this.retryEvery = const Duration(seconds: 30),
@@ -105,6 +124,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
   final Confirmer confirm;
   final RestNotifier notifier;
   final Haptics haptics;
+  final RestActivity activity;
   final DateTime Function() now;
 
   /// R-DRAFT-2: debounce of the draft write (≤ 1 s).
@@ -284,6 +304,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (draft?.timer != null && restore == null) _bg(notifier.cancel()); // R-START-7
       _openDay(draft: restore);
+      if (_timer == null) _bg(activity.end()); // R-TMR-10: a leftover from the previous run
       if (d != null && !fits) _msg = const SyncLine(SyncKind.staleDraft, 'Черновик не подходит к плану'); // R-START-8
       _phase = Phase.ready;
       _notify();
@@ -399,6 +420,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
       if (t != null && t.restorable(now())) {
         _timer = t; // R-START-7
         _signaled = !t.paused && t.left(now()) <= Duration.zero;
+        _bg(activity.show(t)); // R-TMR-10
       } else if (t != null) {
         _bg(notifier.cancel());
       }
@@ -527,8 +549,10 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     _notify();
   }
 
+  /// R-TMR-6 notification and R-TMR-10 Live Activity follow the timer; ⚙ mute touches only the notification.
   void _reschedule() {
     final t = _timer;
+    if (t != null) _bg(activity.show(t));
     if (t == null || t.paused || muted || t.left(now()) <= Duration.zero) {
       _bg(notifier.cancel());
     } else {
@@ -541,6 +565,7 @@ class AppController extends ChangeNotifier with WidgetsBindingObserver {
     if (_timer == null) return;
     _timer = null;
     _bg(notifier.cancel());
+    _bg(activity.end());
   }
 
   // ---- finish and send (§9, §11) ----

@@ -10,6 +10,7 @@ import 'package:training_tracker/data/local_store.dart';
 import 'package:training_tracker/domain/payload.dart';
 import 'package:training_tracker/domain/plan.dart';
 import 'package:training_tracker/domain/progress.dart';
+import 'package:training_tracker/domain/rest.dart';
 import 'package:training_tracker/domain/session.dart';
 
 import '../domain/fixtures.dart';
@@ -97,6 +98,22 @@ class FakeNotifier implements RestNotifier {
   }
 }
 
+class FakeActivity implements RestActivity {
+  final log = <String>[];
+  RestTimer? shown;
+  @override
+  Future<void> show(RestTimer timer) async {
+    shown = timer;
+    log.add('show ${timer.exercise}');
+  }
+
+  @override
+  Future<void> end() async {
+    shown = null;
+    log.add('end');
+  }
+}
+
 class FakeHaptics implements Haptics {
   final log = <String>[];
   @override
@@ -118,6 +135,7 @@ class Rig {
   final LocalStore store;
   final notifier = FakeNotifier();
   final haptics = FakeHaptics();
+  final activity = FakeActivity();
   final network = StreamController<bool>.broadcast();
   final asked = <Confirm>[];
   bool answer = true;
@@ -127,6 +145,7 @@ class Rig {
     store: store,
     notifier: notifier,
     haptics: haptics,
+    activity: activity,
     now: () => clock,
     retryEvery: retryEvery,
     network: network.stream,
@@ -562,6 +581,23 @@ void main() {
     c.timerDismiss();
     expect(c.timer, isNull);
     expect(r.notifier.log.last, 'cancel');
+  });
+
+  test('R-TMR-10: Live Activity follows start, +15, pause and «Пропустить»; mute keeps it', () async {
+    final r = await rig(prefs: {'last_week': 'Неделя 1'});
+    final a = r.activity;
+    expect(a.log, ['end']); // launch without a timer clears a leftover
+    r.c.toggleDone(0, 1);
+    expect(a.shown!.endsAt, clock.add(r.c.timer!.total));
+    r.c.timerAdjust(15);
+    expect(a.shown!.endsAt, r.c.timer!.endsAt);
+    r.c.timerTogglePause();
+    expect(a.shown!.paused, isTrue);
+    await r.c.setMuted(true);
+    expect(a.shown, isNotNull);
+    r.c.timerDismiss();
+    expect(a.log.last, 'end');
+    expect(a.shown, isNull);
   });
 
   test('R-TMR-3: muted → no signal and no notification', () async {
